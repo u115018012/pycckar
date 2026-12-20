@@ -1,0 +1,3127 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暗黑煉金輪盤 | Alchemical Roulette</title>
+<style>
+  @import url('https://googleapis.com');
+
+  :root {
+    --bg-dark: #09080a;
+    --wood-dark: #1a1210;
+    --wood-light: #2d1e1a;
+    --parchment: #d8c39e;
+    --parchment-dark: #b59b72;
+    --ink: #23170d;
+    --crimson: #9e1b24;
+    --poison: #39ff14;
+    --sweet: #00e5ff;
+    --gold: #e5b84b;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    image-rendering: pixelated;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-dark);
+    color: #e8dcc8;
+    font-family: 'DotGothic16', monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  #game-viewport {
+    position: relative;
+    width: 1120px;
+    height: 630px;
+    max-width: 98vw;
+    max-height: 96vh;
+    aspect-ratio: 16 / 9;
+    background: radial-gradient(circle at 50% 35%, #261b18 0%, #0f0b0c 75%, #050405 100%);
+    border: 6px solid #2b211e;
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.95), inset 0 0 80px rgba(0,0,0,0.85);
+    overflow: hidden;
+  }
+
+  .crt-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.28) 50%),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+    background-size: 100% 4px, 6px 100%;
+    pointer-events: none;
+    z-index: 90;
+  }
+
+  #candle-light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 40%, transparent 30%, rgba(0, 0, 0, 0.72) 95%);
+    pointer-events: none;
+    z-index: 40;
+    animation: flicker 4s infinite alternate;
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 0.85; transform: scale(1); }
+    25% { opacity: 0.95; transform: scale(0.99); }
+    50% { opacity: 0.80; transform: scale(1.01); }
+    75% { opacity: 0.92; transform: scale(0.995); }
+  }
+
+  .shake {
+    animation: shakeAnim 0.4s cubic-bezier(.36,.07,.19,.97) both;
+  }
+  @keyframes shakeAnim {
+    10%, 90% { transform: translate3d(-3px, 1px, 0); }
+    20%, 80% { transform: translate3d(5px, -2px, 0); }
+    30%, 50%, 70% { transform: translate3d(-7px, 3px, 0); }
+    40%, 60% { transform: translate3d(7px, -2px, 0); }
+  }
+
+  .px-btn {
+    background: #2c1e18;
+    color: var(--gold);
+    border: 3px solid var(--gold);
+    padding: 8px 16px;
+    font-family: 'DotGothic16', monospace;
+    font-size: 16px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #120b09;
+    transition: transform 0.1s, background 0.1s;
+  }
+  .px-btn:hover {
+    background: #422c23;
+    transform: translateY(-2px);
+  }
+  .px-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #120b09;
+  }
+
+  #lobby-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 30px 40px;
+    z-index: 20;
+  }
+
+  .game-title {
+    text-align: center;
+    margin-top: 10px;
+  }
+  .game-title h1 {
+    font-size: 44px;
+    color: var(--gold);
+    text-shadow: 4px 4px 0 #000, 0 0 20px rgba(229, 184, 75, 0.4);
+    margin: 0;
+    letter-spacing: 4px;
+  }
+  .game-title p {
+    color: #9e8c74;
+    font-size: 16px;
+    margin-top: 8px;
+  }
+
+  .desk-surface {
+    position: relative;
+    width: 92%;
+    height: 360px;
+    background: repeating-linear-gradient(90deg, #241714 0px, #241714 40px, #1d1210 40px, #1d1210 80px);
+    border: 4px solid #3d2822;
+    border-radius: 6px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 40px rgba(0,0,0,0.8);
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .desk-object {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    transition: transform 0.2s, filter 0.2s;
+    padding: 15px;
+    border-radius: 8px;
+  }
+  .desk-object:hover {
+    transform: translateY(-8px) scale(1.04);
+    filter: drop-shadow(0 0 15px rgba(229, 184, 75, 0.6));
+  }
+
+  .pixel-art-icon {
+    font-size: 74px;
+    line-height: 1;
+    margin-bottom: 14px;
+  }
+
+  .obj-label {
+    background: rgba(15, 10, 8, 0.9);
+    border: 2px solid var(--gold);
+    color: var(--gold);
+    padding: 6px 14px;
+    font-size: 18px;
+    letter-spacing: 1px;
+  }
+  .obj-sub {
+    color: #a89984;
+    font-size: 13px;
+    margin-top: 6px;
+  }
+
+  #battle-screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px 28px;
+    z-index: 20;
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .character-box {
+    background: rgba(18, 13, 12, 0.88);
+    border: 3px solid #4a352d;
+    padding: 10px 16px;
+    min-width: 260px;
+  }
+
+  .char-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 18px;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+
+  .hp-hearts {
+    display: flex;
+    gap: 6px;
+    font-size: 20px;
+  }
+  .heart-lost { opacity: 0.2; filter: grayscale(1); }
+
+  .dealer-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: -10px;
+  }
+  .dealer-avatar {
+    font-size: 68px;
+    filter: drop-shadow(0 6px 10px #000);
+    transition: transform 0.2s;
+  }
+  .dealer-speech {
+    background: #140f0e;
+    border: 2px solid #6e5244;
+    padding: 6px 16px;
+    color: #e6d5bc;
+    font-size: 15px;
+    margin-top: 4px;
+    min-height: 34px;
+    max-width: 480px;
+    text-align: center;
+  }
+
+  .alchemy-table {
+    background: #211512;
+    border: 4px solid #3f2a23;
+    padding: 14px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.85);
+  }
+
+  .round-indicator {
+    display: flex;
+    gap: 20px;
+    font-size: 15px;
+    color: #c2b097;
+    background: #120c0a;
+    padding: 4px 16px;
+    border: 1px solid #4a352d;
+  }
+
+  .potion-rack {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+    min-height: 68px;
+    padding: 6px 16px;
+    background: rgba(0,0,0,0.35);
+    border: 2px dashed #3f2a23;
+  }
+
+  .potion-slot {
+    width: 42px;
+    height: 54px;
+    border: 2px solid #5c4338;
+    background: #17100e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    position: relative;
+    transition: transform 0.2s;
+  }
+  .potion-slot.current {
+    border-color: var(--gold);
+    box-shadow: 0 0 12px rgba(229, 184, 75, 0.7);
+    transform: scale(1.12);
+  }
+  .potion-slot.used {
+    opacity: 0.2;
+  }
+
+  .items-row {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    gap: 20px;
+  }
+  .item-grid-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .item-grid-title {
+    font-size: 13px;
+    color: #9c8970;
+    margin-bottom: 4px;
+  }
+  .item-grid {
+    display: flex;
+    gap: 8px;
+  }
+  .item-slot {
+    width: 48px;
+    height: 48px;
+    background: #140e0c;
+    border: 2px solid #4d372e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    cursor: pointer;
+    position: relative;
+  }
+  .item-slot.player-item:hover {
+    border-color: var(--gold);
+    background: #2b1d18;
+    transform: translateY(-3px);
+  }
+  .item-slot.dealer-item {
+    cursor: help;
+  }
+
+  .bottom-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .action-buttons {
+    display: flex;
+    gap: 18px;
+  }
+  .drink-btn {
+    padding: 12px 24px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  .drink-self {
+    border-color: var(--sweet);
+    color: var(--sweet);
+  }
+  .drink-dealer {
+    border-color: #ff4d4d;
+    color: #ff4d4d;
+  }
+  .drink-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  #item-tooltip {
+    position: absolute;
+    background: rgba(18, 12, 10, 0.96);
+    border: 2px solid var(--gold);
+    padding: 10px 14px;
+    width: 240px;
+    pointer-events: none;
+    z-index: 80;
+    display: none;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.9);
+  }
+  #item-tooltip h4 {
+    margin: 0 0 4px 0;
+    color: var(--gold);
+    font-size: 16px;
+  }
+  #item-tooltip p {
+    margin: 0;
+    font-size: 13px;
+    color: #dfd1bc;
+    line-height: 1.4;
+  }
+
+  #grimoire-modal {
+    position: absolute;
+    inset: 24px 40px;
+    background: var(--parchment);
+    color: var(--ink);
+    border: 8px solid #3a2314;
+    box-shadow: 0 0 0 4px #170d07, 0 20px 60px rgba(0,0,0,0.95);
+    z-index: 60;
+    display: none;
+    flex-direction: column;
+    padding: 20px 28px;
+  }
+
+  .grimoire-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px double #5c3d24;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .grimoire-tabs {
+    display: flex;
+    gap: 10px;
+  }
+  .tab-btn {
+    background: var(--parchment-dark);
+    color: var(--ink);
+    border: 2px solid #5c3d24;
+    padding: 6px 14px;
+    font-family: 'DotGothic16', monospace;
+    font-size: 16px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  .tab-btn.active {
+    background: #3a2314;
+    color: var(--gold);
+  }
+
+  .grimoire-content {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 8px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .item-encyclopedia-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .encyc-card {
+    background: rgba(92, 61, 36, 0.12);
+    border: 2px solid #755133;
+    padding: 10px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .encyc-icon {
+    font-size: 34px;
+    background: #2b1a10;
+    width: 52px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #5c3d24;
+    flex-shrink: 0;
+  }
+
+  .ach-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .ach-card {
+    border: 2px solid #755133;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(0,0,0,0.06);
+  }
+  .ach-card.unlocked {
+    background: rgba(158, 27, 36, 0.14);
+    border-color: var(--crimson);
+  }
+  .ach-card.locked {
+    opacity: 0.55;
+  }
+
+  #ach-toast {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-100px);
+    background: #1c120e;
+    border: 3px solid var(--gold);
+    color: var(--gold);
+    padding: 10px 22px;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.9);
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  #ach-toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  #result-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 5, 6, 0.92);
+    z-index: 70;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-viewport">
+  <div class="crt-overlay" id="crt-layer"></div>
+  <div id="candle-light"></div>
+
+  <div id="ach-toast">
+    <span style="font-size: 28px;">🏆</span>
+    <div>
+      <div style="font-size: 12px; color: #b8a382;">成就解鎖！</div>
+      <div id="ach-toast-title" style="font-size: 16px; font-weight: bold;"></div>
+    </div>
+  </div>
+
+  <div id="item-tooltip">
+    <h4 id="tt-name">道具名稱</h4>
+    <p id="tt-desc">道具說明文字</p>
+  </div>
+
+  <div id="lobby-screen">
+    <div class="game-title">
+      <h1>暗黑煉金輪盤</h1>
+      <p>— 甘甜與劇毒的生死博弈 —</p>
+    </div>
+
+    <div class="desk-surface">
+      <div class="desk-object" onclick="openGrimoire('rules')">
+        <div class="pixel-art-icon">📖</div>
+        <div class="obj-label">翻閱《古老禁書》</div>
+        <div class="obj-sub">法則・道具圖鑑・成就・設定</div>
+      </div>
+
+      <div class="desk-object" onclick="startGame()">
+        <div class="pixel-art-icon">🪶</div>
+        <div class="obj-label">簽署血契（開始對決）</div>
+        <div class="obj-sub">三局兩勝制・挑戰無名煉金術師</div>
+      </div>
+
+      <div class="desk-object" onclick="openGrimoire('achievements')">
+        <div class="pixel-art-icon">🔮</div>
+        <div class="obj-label">凝視《命運水晶》</div>
+        <div class="obj-sub" id="lobby-ach-count">成就進度：0 / 8</div>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; color: #7a6b58;">
+      提示：首次遊玩建議先點擊桌面左側的《古老禁書》熟悉 8 種煉金道具
+    </div>
+  </div>
+
+  <div id="battle-screen">
+    <div class="top-bar">
+      <div class="character-box">
+        <div class="char-header">
+          <span>無名煉金術師 (AI)</span>
+          <span id="dealer-status-tag" style="font-size: 13px; color: #ff6b6b;"></span>
+        </div>
+        <div class="hp-hearts" id="dealer-hp"></div>
+      </div>
+
+      <div class="dealer-stage">
+        <div class="dealer-avatar" id="dealer-avatar">🧙‍♂️</div>
+        <div class="dealer-speech" id="dealer-speech">「桌上的藥水已經調配好了……誰先乾杯？」</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
+        <button class="px-btn" onclick="openGrimoire('items')">📖 翻閱禁書</button>
+        <div id="stage-display" style="color: var(--gold); font-size: 15px;">第 1 局 / 共 3 局</div>
+      </div>
+    </div>
+
+    <div class="alchemy-table">
+      <div class="round-indicator">
+        <span id="potion-count-info">本輪藥水：🧪 未知</span>
+        <span id="damage-multiplier-info" style="color: #ff4d4d; display: none;">⚠️ 劇毒濃縮中（傷害 x2）</span>
+        <span id="turn-indicator" style="color: var(--gold);">▶ 你的回合</span>
+      </div>
+
+      <div class="potion-rack" id="potion-rack"></div>
+
+      <div class="items-row">
+        <div class="item-grid-wrapper">
+          <div class="item-grid-title">你的煉金道具（點擊使用 / 懸停查看）</div>
+          <div class="item-grid" id="player-items"></div>
+        </div>
+        <div class="item-grid-wrapper">
+          <div class="item-grid-title">對手的煉金道具（懸停查看）</div>
+          <div class="item-grid" id="dealer-items"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="character-box">
+        <div class="char-header">
+          <span>學徒（你）</span>
+          <span id="player-status-tag" style="font-size: 13px; color: #ff6b6b;"></span>
+        </div>
+        <div class="hp-hearts" id="player-hp"></div>
+      </div>
+
+      <div class="action-buttons">
+        <button class="px-btn drink-btn drink-self" id="btn-drink-self" onclick="playerDrink('player')">
+          🧪 自己喝下（無毒可連擊）
+        </button>
+        <button class="px-btn drink-btn drink-dealer" id="btn-drink-dealer" onclick="playerDrink('dealer')">
+          💀 逼對手喝下
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="grimoire-modal">
+    <div class="grimoire-header">
+      <div class="grimoire-tabs">
+        <button class="tab-btn active" id="tab-rules" onclick="switchTab('rules')">📜 煉金法則</button>
+        <button class="tab-btn" id="tab-items" onclick="switchTab('items')">⚗️ 8種魔導道具</button>
+        <button class="tab-btn" id="tab-achievements" onclick="switchTab('achievements')">🏆 成就殿堂</button>
+        <button class="tab-btn" id="tab-settings" onclick="switchTab('settings')">⚙️ 日誌與設定</button>
+      </div>
+      <button class="px-btn" onclick="closeGrimoire()">✖ 合上禁書</button>
+    </div>
+    <div class="grimoire-content" id="grimoire-body"></div>
+  </div>
+
+  <div id="result-overlay">
+    <h1 id="result-title" style="font-size: 46px; margin-bottom: 10px;"></h1>
+    <p id="result-desc" style="font-size: 18px; color: #cbbba0; max-width: 560px; margin-bottom: 28px;"></p>
+    <div style="display: flex; gap: 20px;">
+      <button class="px-btn" onclick="returnToLobby()">返回煉金桌</button>
+      <button class="px-btn" onclick="startGame()">再次簽署血契</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const AudioEngine = {
+  ctx: null,
+  enabled: true,
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+  },
+  playTone(freq, type, duration, vol = 0.15) {
+    if (!this.enabled) return;
+    this.init();
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+  sfxClick() { this.playTone(520, 'square', 0.08, 0.1); },
+  sfxPage() { this.playTone(280, 'triangle', 0.15, 0.12); },
+  sfxSweet() {
+    this.playTone(587, 'sine', 0.12, 0.15);
+    setTimeout(() => this.playTone(880, 'sine', 0.2, 0.15), 90);
+  },
+  sfxPoison() {
+    this.playTone(110, 'sawtooth', 0.35, 0.25);
+    setTimeout(() => this.playTone(75, 'square', 0.4, 0.25), 100);
+  },
+  sfxItem() {
+    this.playTone(440, 'triangle', 0.1, 0.15);
+    setTimeout(() => this.playTone(660, 'triangle', 0.18, 0.15), 80);
+  }
+};
+
+const ITEMS_DB = {
+  monocle: {
+    id: 'monocle',
+    name: '真視單片鏡',
+    icon: '🧐',
+    desc: '透過靈視看穿桌上「當前這一瓶」藥水是甘甜還是劇毒。'
+  },
+  catalyst: {
+    id: 'catalyst',
+    name: '濃縮毒晶',
+    icon: '💎',
+    desc: '將當前藥水催化！若本回合喝下的是劇毒魔藥，傷害加倍（扣 2 點生命）。'
+  },
+  tongs: {
+    id: 'tongs',
+    name: '銀質長鉗',
+    icon: '🥢',
+    desc: '直接夾起並銷毀桌上「當前這一瓶」藥水，並公開它的成分。'
+  },
+  shackles: {
+    id: 'shackles',
+    name: '禁錮鎖鏈',
+    icon: '⛓️',
+    desc: '鎖住對手的雙手，強制跳過對手下一個完整回合。'
+  },
+  elixir: {
+    id: 'elixir',
+    name: '生命靈藥',
+    icon: '💖',
+    desc: '飲用秘傳精華，立刻回復 1 點生命值（不可超過本局上限）。'
+  },
+  hourglass: {
+    id: 'hourglass',
+    name: '混沌沙漏',
+    icon: '⏳',
+    desc: '逆轉因果！將桌上「當前這一瓶」藥水的性質反轉（甘甜變劇毒，劇毒變甘甜）。'
+  },
+  holywater: {
+    id: 'holywater',
+    name: '淨化聖水',
+    icon: '💧',
+    desc: '從桌上「隨機」淨化並移除 1 瓶劇毒魔藥（若桌上已無劇毒則無效）。'
+  },
+  rift: {
+    id: 'rift',
+    name: '虛空裂隙',
+    icon: '🌀',
+    desc: '從對手的道具欄中隨機偷取 1 件道具並立即放入自己手中。'
+  }
+};
+
+const ACHIEVEMENTS_DB = [
+  { id: 'first_blood', name: '初嚐毒霧', desc: '第一次喝下劇毒魔藥並存活下來。', icon: '🤢' },
+  { id: 'lucky_gulp', name: '賭徒的直覺', desc: '連續對自己喝下 2 瓶甘甜藥水。', icon: '🍀' },
+  { id: 'overkill', name: '煉金大爆炸', desc: '使用濃縮毒晶造成 2 點致命劇毒傷害。', icon: '💥' },
+  { id: 'thief', name: '虛空妙手', desc: '使用虛空裂隙成功偷取對手的道具。', icon: '🤏' },
+  { id: 'chemist', name: '真理探求者', desc: '單局內累積使用 4 個以上的煉金道具。', icon: '⚗️' },
+  { id: 'survivor', name: '殘血奇蹟', desc: '在僅剩 1 點生命值時贏得該局勝利。', icon: '🕯️' },
+  { id: 'champion', name: '禁書征服者', desc: '擊敗無名煉金術師，贏得三局兩勝制契約。', icon: '👑' },
+  { id: 'scholar', name: '魔導學者', desc: '完整翻閱《古老禁書》中的所有章節。', icon: '📜' }
+];
+
+let saveData = JSON.parse(localStorage.getItem('alchemy_roulette_save')) || {
+  wins: 0,
+  losses: 0,
+  poisonDrunk: 0,
+  itemsUsed: 0,
+  unlockedAchievements: [],
+  visitedTabs: ['rules'],
+  crtEnabled: true,
+  candleIntensity: 0.85
+};
+
+function persistSave() {
+  localStorage.setItem('alchemy_roulette_save', JSON.stringify(saveData));
+  updateLobbyAchCount();
+}
+
+function unlockAchievement(id) {
+  if (saveData.unlockedAchievements.includes(id)) return;
+  const ach = ACHIEVEMENTS_DB.find(a => a.id === id);
+  if (!ach) return;
+  saveData.unlockedAchievements.push(id);
+  persistSave();
+  const toast = document.getElementById('ach-toast');
+  document.getElementById('ach-toast-title').innerText = ach.name;
+  toast.classList.add('show');
+  AudioEngine.sfxSweet();
+  setTimeout(() => toast.classList.remove('show'), 3200);
+}
+
+function updateLobbyAchCount() {
+  document.getElementById('lobby-ach-count').innerText =
+    `成就進度：${saveData.unlockedAchievements.length} / ${ACHIEVEMENTS_DB.length}`;
+}
+
+let state = {
+  stage: 1,
+  playerWins: 0,
+  dealerWins: 0,
+  maxHp: 3,
+  playerHp: 3,
+  dealerHp: 3,
+  potions: [],
+  currentIndex: 0,
+  revealedCurrent: false,
+  damageMultiplier: 1,
+  playerShackled: false,
+  dealerShackled: false,
+  playerItems: [],
+  dealerItems: [],
+  turn: 'player',
+  busy: false,
+  consecutiveSelfSweet: 0,
+  itemsUsedThisStage: 0,
+  aiKnownCurrent: null
+};
+
+function startGame() {
+  AudioEngine.sfxClick();
+  document.getElementById('lobby-screen').style.display = 'none';
+  document.getElementById('result-overlay').style.display = 'none';
+  document.getElementById('battle-screen').style.display = 'flex';
+  state.stage = 1;
+  state.playerWins = 0;
+  state.dealerWins = 0;
+  setupStage(1);
+}
+
+function returnToLobby() {
+  AudioEngine.sfxClick();
+  document.getElementById('battle-screen').style.display = 'none';
+  document.getElementById('result-overlay').style.display = 'none';
+  document.getElementById('lobby-screen').style.display = 'flex';
+}
+
+function setupStage(stageNum) {
+  state.stage = stageNum;
+  state.maxHp = stageNum === 1 ? 3 : (stageNum === 2 ? 4 : 5);
+  state.playerHp = state.maxHp;
+  state.dealerHp = state.maxHp;
+  state.playerItems = [];
+  state.dealerItems = [];
+  state.playerShackled = false;
+  state.dealerShackled = false;
+  state.itemsUsedThisStage = 0;
+  state.consecutiveSelfSweet = 0;
+  state.aiKnownCurrent = null;
+  setDealerSpeech(
+    stageNum === 1 ? '「第一局，先用簡單的配方熱身吧……」' :
+    stageNum === 2 ? '「有點本事。接下來劑量會更濃烈。」' :
+    '「最終局！讓劇毒決定誰能活著離開。」'
+  );
+  refillTable();
+}
+
+function refillTable() {
+  const total = Math.min(7, 2 + state.stage + Math.floor(Math.random() * 2));
+  const poisonCount = Math.max(1, Math.floor(total / 2));
+  const sweetCount = total - poisonCount;
+  let arr = Array(poisonCount).fill('poison').concat(Array(sweetCount).fill('sweet'));
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  state.potions = arr;
+  state.currentIndex = 0;
+  state.revealedCurrent = false;
+  state.damageMultiplier = 1;
+  state.turn = 'player';
+  state.busy = false;
+  state.aiKnownCurrent = null;
+  const giveCount = state.stage === 1 ? 2 : 3;
+  const keys = Object.keys(ITEMS_DB);
+  for (let i = 0; i < giveCount; i++) {
+    if (state.playerItems.length < 6) {
+      state.playerItems.push(keys[Math.floor(Math.random() * keys.length)]);
+    }
+    if (state.dealerItems.length < 6) {
+      state.dealerItems.push(keys[Math.floor(Math.random() * keys.length)]);
+    }
+  }
+  setDealerSpeech(`「新的一批藥水調配完成：${sweetCount} 瓶甘甜，${poisonCount} 瓶劇毒！」`);
+  renderAll();
+}
+
+function playerDrink(target) {
+  if (state.busy || state.turn !== 'player') return;
+  executeDrink('player', target);
+}
+
+function executeDrink(actor, target) {
+  state.busy = true;
+  const potion = state.potions[state.currentIndex];
+  const isPoison = potion === 'poison';
+  const dmg = isPoison ? state.damageMultiplier : 0;
+  state.revealedCurrent = true;
+  renderPotionRack();
+  setTimeout(() => {
+    if (isPoison) {
+      AudioEngine.sfxPoison();
+      triggerShake();
+      if (target === 'player') {
+        state.playerHp = Math.max(0, state.playerHp - dmg);
+        saveData.poisonDrunk++;
+        persistSave();
+        if (state.playerHp > 0) unlockAchievement('first_blood');
+        setDealerSpeech(actor === 'player' ? '「哈哈！你親手喝下了劇毒！」' : '「這杯劇毒是為你準備的！」');
+      } else {
+        state.dealerHp = Math.max(0, state.dealerHp - dmg);
+        setDealerSpeech('「咳呃……這配方太烈了……！」');
+      }
+      if (dmg >= 2 && actor === 'player') unlockAchievement('overkill');
+      state.consecutiveSelfSweet = 0;
+    } else {
+      AudioEngine.sfxSweet();
+      if (actor === target) {
+        setDealerSpeech(actor === 'player' ? '「算你走運，是無毒的甘甜藥水……你還可以再行動一次。」' : '「甘甜無比，看來幸運女神站在我這邊。」');
+        if (actor === 'player') {
+          state.consecutiveSelfSweet++;
+          if (state.consecutiveSelfSweet >= 2) unlockAchievement('lucky_gulp');
+        }
+      } else {
+        setDealerSpeech('「竟然把無毒藥水讓給了對方，真是慷慨。」');
+        state.consecutiveSelfSweet = 0;
+      }
+    }
+    state.damageMultiplier = 1;
+    state.currentIndex++;
+    state.revealedCurrent = false;
+    renderAll();
+    if (state.playerHp <= 0 || state.dealerHp <= 0) {
+      setTimeout(handleStageEnd, 900);
+      return;
+    }
+    if (state.currentIndex >= state.potions.length) {
+      setTimeout(() => {
+        setDealerSpeech('「桌上的藥水已經空了，重新調配下一輪……」');
+        setTimeout(refillTable, 1100);
+      }, 700);
+      return;
+    }
+    const extraTurn = (!isPoison && actor === target);
+    if (extraTurn) {
+      nextTurn(actor);
+    } else {
+      nextTurn(actor === 'player' ? 'dealer' : 'player');
+    }
+  }, 550);
+}
+
+function nextTurn(who) {
+  if (who === 'dealer' && state.dealerShackled) {
+    state.dealerShackled = false;
+    setDealerSpeech('「可惡的鎖鏈……我的回合被跳過了！」');
+    state.turn = 'player';
+    state.busy = false;
+    renderAll();
+    return;
+  }
+  if (who === 'player' && state.playerShackled) {
+    state.playerShackled = false;
+    setDealerSpeech('「鎖鏈困住了你，現在又是我的回合了。」');
+    state.turn = 'dealer';
+    state.busy = true;
+    renderAll();
+    setTimeout(aiTurn, 1000);
+    return;
+  }
+  state.turn = who;
+  state.busy = false;
+  renderAll();
+  if (who === 'dealer') {
+    state.busy = true;
+    setTimeout(aiTurn, 1000);
+  }
+}
+
+function useItem(owner, index) {
+  if (owner === 'player' && (state.busy || state.turn !== 'player')) return;
+  const list = owner === 'player' ? state.playerItems : state.dealerItems;
+  const itemId = list[index];
+  if (!itemId) return;
+  if (itemId === 'elixir' && (owner === 'player' ? state.playerHp >= state.maxHp : state.dealerHp >= state.maxHp)) {
+    if (owner === 'player') setDealerSpeech('「你的生命值已滿，不需要飲用生命靈藥。」');
+    return;
+  }
+  if (itemId === 'rift' && (owner === 'player' ? state.dealerItems.length === 0 : state.playerItems.length === 0)) {
+    if (owner === 'player') setDealerSpeech('「對手兩手空空，虛空裂隙抓不到任何東西。」');
+    return;
+  }
+  list.splice(index, 1);
+  AudioEngine.sfxItem();
+  if (owner === 'player') {
+    saveData.itemsUsed++;
+    state.itemsUsedThisStage++;
+    persistSave();
+    if (state.itemsUsedThisStage >= 4) unlockAchievement('chemist');
+  }
+  const currentPotion = state.potions[state.currentIndex];
+  switch (itemId) {
+    case 'monocle':
+      if (owner === 'player') {
+        state.revealedCurrent = true;
+        setDealerSpeech(`「真視單片鏡閃爍著微光……這瓶是【${currentPotion === 'poison' ? '劇毒魔藥' : '甘甜藥水'}】！」`);
+      } else {
+        state.aiKnownCurrent = currentPotion;
+        setDealerSpeech('「對手戴上了真視單片鏡，嘴角露出一絲冷笑……」');
+      }
+      break;
+    case 'catalyst':
+      state.damageMultiplier = 2;
+      setDealerSpeech('「濃縮毒晶溶入瓶中，藥水發出危險的紫光（傷害 x2）！」');
+      break;
+    case 'tongs':
+      state.currentIndex++;
+      state.revealedCurrent = false;
+      state.aiKnownCurrent = null;
+      setDealerSpeech(`「銀質長鉗夾碎了這瓶藥水——裡面裝的是【${currentPotion === 'poison' ? '劇毒魔藥' : '甘甜藥水'}】！」`);
+      if (state.currentIndex >= state.potions.length) {
+        renderAll();
+        setTimeout(refillTable, 1100);
+        return;
+      }
+      break;
+    case 'shackles':
+      if (owner === 'player') {
+        state.dealerShackled = true;
+        setDealerSpeech('「沉重的鎖鏈纏住了對手！對手下回合將無法行動。」');
+      } else {
+        state.playerShackled = true;
+        setDealerSpeech('「對手甩出禁錮鎖鏈！你的下一個回合被封印了。」');
+      }
+      break;
+    case 'elixir':
+      if (owner === 'player') {
+        state.playerHp = Math.min(state.maxHp, state.playerHp + 1);
+        setDealerSpeech('「生命靈藥滋潤了你的靈魂，回復 1 點生命。」');
+      } else {
+        state.dealerHp = Math.min(state.maxHp, state.dealerHp + 1);
+        setDealerSpeech('「無名煉金術師飲下靈藥，傷口迅速癒合。」');
+      }
+      break;
+    case 'hourglass':
+      state.potions[state.currentIndex] = currentPotion === 'poison' ? 'sweet' : 'poison';
+      if (state.aiKnownCurrent) {
+        state.aiKnownCurrent = state.potions[state.currentIndex];
+      }
+      setDealerSpeech('「混沌沙漏倒轉！當前藥水的成分發生了逆轉！」');
+      break;
+    case 'holywater': {
+      let targetIdx = -1;
+      for (let i = state.currentIndex; i < state.potions.length; i++) {
+        if (state.potions[i] === 'poison') {
+          targetIdx = i;
+          break;
+        }
+      }
+      if (targetIdx !== -1) {
+        state.potions.splice(targetIdx, 1);
+        if (targetIdx === state.currentIndex) state.aiKnownCurrent = null;
+        setDealerSpeech('「淨化聖水灑落，一瓶劇毒魔藥在白煙中蒸發了！」');
+        if (state.currentIndex >= state.potions.length) {
+          renderAll();
+          setTimeout(refillTable, 1100);
+          return;
+        }
+      } else {
+        setDealerSpeech('「淨化聖水灑落，但桌上已經沒有劇毒魔藥了。」');
+      }
+      break;
+    }
+    case 'rift': {
+      const targetList = owner === 'player' ? state.dealerItems : state.playerItems;
+      const randIdx = Math.floor(Math.random() * targetList.length);
+      const stolen = targetList.splice(randIdx, 1)[0];
+      if (owner === 'player') {
+        state.playerItems.push(stolen);
+        unlockAchievement('thief');
+        setDealerSpeech(`「你從虛空裂隙中奪走了對手的【${ITEMS_DB[stolen].name}】！」`);
+      } else {
+        state.dealerItems.push(stolen);
+        setDealerSpeech(`「對手透過虛空裂隙偷走了你的【${ITEMS_DB[stolen].name}】！」`);
+      }
+      break;
+    }
+  }
+  renderAll();
+}
+
+function aiTurn() {
+  if (state.turn !== 'dealer') return;
+  const remaining = state.potions.slice(state.currentIndex);
+  const poisons = remaining.filter(p => p === 'poison').length;
+  const sweets = remaining.filter(p => p === 'sweet').length;
+  const elixirIdx = state.dealerItems.indexOf('elixir');
+  if (elixirIdx !== -1 && state.dealerHp < state.maxHp) {
+    useItem('dealer', elixirIdx);
+    setTimeout(aiTurn, 900);
+    return;
+  }
+  const riftIdx = state.dealerItems.indexOf('rift');
+  if (riftIdx !== -1 && state.playerItems.length > 0 && state.dealerItems.length < 6) {
+    useItem('dealer', riftIdx);
+    setTimeout(aiTurn, 900);
+    return;
+  }
+  const monocleIdx = state.dealerItems.indexOf('monocle');
+  if (monocleIdx !== -1 && !state.aiKnownCurrent && poisons > 0 && sweets > 0) {
+    useItem('dealer', monocleIdx);
+    setTimeout(aiTurn, 900);
+    return;
+  }
+  let known = state.aiKnownCurrent || (poisons === 0 ? 'sweet' : (sweets === 0 ? 'poison' : null));
+  if (known === 'poison') {
+    const shackleIdx = state.dealerItems.indexOf('shackles');
+    if (shackleIdx !== -1 && !state.playerShackled) {
+      useItem('dealer', shackleIdx);
+      setTimeout(aiTurn, 900);
+      return;
+    }
+    const catIdx = state.dealerItems.indexOf('catalyst');
+    if (catIdx !== -1 && state.damageMultiplier === 1) {
+      useItem('dealer', catIdx);
+      setTimeout(aiTurn, 900);
+      return;
+    }
+    state.aiKnownCurrent = null;
+    executeDrink('dealer', 'player');
+    return;
+  }
+  if (known === 'sweet') {
+    state.aiKnownCurrent = null;
+    executeDrink('dealer', 'dealer');
+    return;
+  }
+  state.aiKnownCurrent = null;
+  if (poisons >= sweets) {
+    executeDrink('dealer', 'player');
+  } else {
+    executeDrink('dealer', 'dealer');
+  }
+}
+
+function handleStageEnd() {
+  if (state.dealerHp <= 0) {
+    state.playerWins++;
+    if (state.playerHp === 1) unlockAchievement('survivor');
+  } else {
+    state.dealerWins++;
+  }
+  if (state.playerWins >= 2) {
+    saveData.wins++;
+    persistSave();
+    unlockAchievement('champion');
+    showResult(true);
+  } else if (state.dealerWins >= 2) {
+    saveData.losses++;
+    persistSave();
+    showResult(false);
+  } else {
+    setupStage(state.stage + 1);
+  }
+}
+
+function showResult(isWin) {
+  const overlay = document.getElementById('result-overlay');
+  const title = document.getElementById('result-title');
+  const desc = document.getElementById('result-desc');
+  overlay.style.display = 'flex';
+  if (isWin) {
+    title.innerText = '血契達成・你活了下來';
+    title.style.color = 'var(--gold)';
+    desc.innerText = `你以 ${state.playerWins} : ${state.dealerWins} 擊敗了無名煉金術師。古老禁書的禁忌知識現在歸你所有。`;
+  } else {
+    title.innerText = '劇毒侵蝕・靈魂歸於坩堝';
+    title.style.color = '#ff4d4d';
+    desc.innerText = `你以 ${state.playerWins} : ${state.dealerWins} 落敗。你的身體化作了煉金實驗室裡的另一瓶標本。`;
+  }
+}
+
+function renderAll() {
+  renderHearts('player-hp', state.playerHp, state.maxHp);
+  renderHearts('dealer-hp', state.dealerHp, state.maxHp);
+  document.getElementById('stage-display').innerText =
+    `第 ${state.stage} 局 (勝 ${state.playerWins} : 負 ${state.dealerWins})`;
+  document.getElementById('player-status-tag').innerText = state.playerShackled ? '⛓️ 已遭禁錮' : '';
+  document.getElementById('dealer-status-tag').innerText = state.dealerShackled ? '⛓️ 已遭禁錮' : '';
+  const rem = state.potions.slice(state.currentIndex);
+  const pCount = rem.filter(x => x === 'poison').length;
+  const sCount = rem.filter(x => x === 'sweet').length;
+  document.getElementById('potion-count-info').innerText =
+    `剩餘藥水：💧甘甜 ${sCount} 瓶 / ☠️劇毒 ${pCount} 瓶`;
+  document.getElementById('damage-multiplier-info').style.display =
+    state.damageMultiplier > 1 ? 'inline' : 'none';
+  const isPlayerTurn = state.turn === 'player' && !state.busy;
+  document.getElementById('turn-indicator').innerText =
+    state.turn === 'player' ? '▶ 你的回合' : '⏳ 對手思考中...';
+  document.getElementById('turn-indicator').style.color =
+    state.turn === 'player' ? 'var(--gold)' : '#ff6b6b';
+  document.getElementById('btn-drink-self').disabled = !isPlayerTurn;
+  document.getElementById('btn-drink-dealer').disabled = !isPlayerTurn;
+  renderPotionRack();
+  renderItems();
+}
+
+function renderHearts(elId, current, max) {
+  const el = document.getElementById(elId);
+  el.innerHTML = '';
+  for (let i = 0; i < max; i++) {
+    const span = document.createElement('span');
+    span.innerText = '❤️';
+    if (i >= current) span.className = 'heart-lost';
+    el.appendChild(span);
+  }
+}
+
+function renderPotionRack() {
+  const rack = document.getElementById('potion-rack');
+  rack.innerHTML = '';
+  state.potions.forEach((type, idx) => {
+    const div = document.createElement('div');
+    div.className = 'potion-slot';
+    if (idx < state.currentIndex) {
+      div.classList.add('used');
+      div.innerText = type === 'poison' ? '☠️' : '💧';
+    } else if (idx === state.currentIndex) {
+      div.classList.add('current');
+      div.innerText = state.revealedCurrent ? (type === 'poison' ? '☠️' : '💧') : '🧪';
+    } else {
+      div.innerText = '🧪';
+    }
+    rack.appendChild(div);
+  });
+}
+
+function renderItems() {
+  const pGrid = document.getElementById('player-items');
+  const dGrid = document.getElementById('dealer-items');
+  pGrid.innerHTML = '';
+  dGrid.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    const pSlot = document.createElement('div');
+    pSlot.className = 'item-slot';
+    if (state.playerItems[i]) {
+      const item = ITEMS_DB[state.playerItems[i]];
+      pSlot.classList.add('player-item');
+      pSlot.innerText = item.icon;
+      pSlot.onclick = () => useItem('player', i);
+      pSlot.onmousemove = (e) => showTooltip(e, item);
+      pSlot.onmouseleave = hideTooltip;
+    }
+    pGrid.appendChild(pSlot);
+
+    const dSlot = document.createElement('div');
+    dSlot.className = 'item-slot';
+    if (state.dealerItems[i]) {
+      const item = ITEMS_DB[state.dealerItems[i]];
+      dSlot.classList.add('dealer-item');
+      dSlot.innerText = item.icon;
+      dSlot.onmousemove = (e) => showTooltip(e, item);
+      dSlot.onmouseleave = hideTooltip;
+    }
+    dGrid.appendChild(dSlot);
+  }
+}
+
+function setDealerSpeech(text) {
+  document.getElementById('dealer-speech').innerText = text;
+}
+
+function triggerShake() {
+  const vp = document.getElementById('game-viewport');
+  vp.classList.remove('shake');
+  void vp.offsetWidth;
+  vp.classList.add('shake');
+}
+
+function showTooltip(e, item) {
+  const tt = document.getElementById('item-tooltip');
+  const vp = document.getElementById('game-viewport').getBoundingClientRect();
+  document.getElementById('tt-name').innerText = `${item.icon} ${item.name}`;
+  document.getElementById('tt-desc').innerText = item.desc;
+  tt.style.display = 'block';
+  tt.style.left = Math.min(vp.width - 260, e.clientX - vp.left + 14) + 'px';
+  tt.style.top = Math.max(10, e.clientY - vp.top - 90) + 'px';
+}
+
+function hideTooltip() {
+  document.getElementById('item-tooltip').style.display = 'none';
+}
+
+function openGrimoire(tabName) {
+  AudioEngine.sfxPage();
+  document.getElementById('grimoire-modal').style.display = 'flex';
+  switchTab(tabName);
+}
+
+function closeGrimoire() {
+  AudioEngine.sfxPage();
+  document.getElementById('grimoire-modal').style.display = 'none';
+}
+
+function switchTab(tabName) {
+  AudioEngine.sfxPage();
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tabName}`).classList.add('active');
+  if (!saveData.visitedTabs.includes(tabName)) {
+    saveData.visitedTabs.push(tabName);
+    persistSave();
+    if (saveData.visitedTabs.length >= 4) unlockAchievement('scholar');
+  }
+  const body = document.getElementById('grimoire-body');
+  if (tabName === 'rules') {
+    body.innerHTML = `
+      <h3>📜 暗黑煉金輪盤：生死契約法則</h3>
+      <p>1. <strong>核心博弈：</strong>每輪開始時，煉金桌上會依序排列數瓶外觀相同的藥水，並公開本輪「甘甜藥水」與「劇毒魔藥」的各自總數，但順序完全隨機。</p>
+      <p>2. <strong>飲用抉擇（關鍵策略）：</strong><br>
+      • 選擇【自己喝下】：若為甘甜藥水，你毫髮無傷並立刻獲得額外一回合（連擊）；若為劇毒魔藥，你將受到 1 點傷害並換對手行動。<br>
+      • 選擇【逼對手喝下】：無論喝出甘甜或劇毒，行動權都會交給對手（若為劇毒則對手扣血）。</p>
+      <p>3. <strong>煉金道具：</strong>每輪雙方都會獲得隨機煉金道具（上限 6 個），可在飲用藥水前無限次使用，改變局勢。</p>
+      <p>4. <strong>三局兩勝：</strong>率先贏得 2 局的一方將贏得這場黑暗契約的最終勝利。</p>
+    `;
+  } else if (tabName === 'items') {
+    let html = `<h3>⚗️ 8 種魔導煉金道具圖鑑</h3><div class="item-encyclopedia-grid">`;
+    Object.values(ITEMS_DB).forEach(it => {
+      html += `
+        <div class="encyc-card">
+          <div class="encyc-icon">${it.icon}</div>
+          <div>
+            <strong>${it.name}</strong>
+            <div>${it.desc}</div>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    body.innerHTML = html;
+  } else if (tabName === 'achievements') {
+    let html = `<h3>🏆 煉金成就殿堂（${saveData.unlockedAchievements.length} / ${ACHIEVEMENTS_DB.length}）</h3><div class="ach-grid">`;
+    ACHIEVEMENTS_DB.forEach(ach => {
+      const isUnlocked = saveData.unlockedAchievements.includes(ach.id);
+      html += `
+        <div class="ach-card ${isUnlocked ? 'unlocked' : 'locked'}">
+          <div style="font-size: 28px;">${isUnlocked ? ach.icon : '🔒'}</div>
+          <div>
+            <strong>${ach.name} ${isUnlocked ? '✔' : ''}</strong>
+            <div>${ach.desc}</div>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    body.innerHTML = html;
+  } else if (tabName === 'settings') {
+    body.innerHTML = `
+      <h3>⚙️ 煉金日誌與暗黑設定</h3>
+      <p><strong>📊 個人煉金戰績統計</strong></p>
+      <p>契約勝利次數：${saveData.wins} 次<br>
+      契約落敗次數：${saveData.losses} 次<br>
+      累積飲下劇毒：${saveData.poisonDrunk} 瓶<br>
+      累積使用道具：${saveData.itemsUsed} 次</p>
+      <p><button class="px-btn" onclick="resetSaveData()">重置所有紀錄與成就</button></p>
+      <p><strong>🕯️ 感官與濾鏡設定</strong></p>
+      <p><label><input type="checkbox" ${saveData.crtEnabled ? 'checked' : ''} onchange="toggleCRT(this.checked)"> 啟用復古 CRT 掃描線濾鏡</label></p>
+      <p><label><input type="checkbox" ${AudioEngine.enabled ? 'checked' : ''} onchange="AudioEngine.enabled = this.checked"> 啟用 8-bit 煉金合成音效</label></p>
+      <p><label>陰暗燭光遮罩濃度：<input type="range" min="0" max="1" step="0.05" value="${saveData.candleIntensity}" oninput="setCandle(this.value)"></label></p>
+    `;
+  }
+}
+
+function toggleCRT(val) {
+  saveData.crtEnabled = val;
+  document.getElementById('crt-layer').style.display = val ? 'block' : 'none';
+  persistSave();
+}
+
+function setCandle(val) {
+  saveData.candleIntensity = val;
+  document.getElementById('candle-light').style.opacity = val;
+  persistSave();
+}
+
+function resetSaveData() {
+  if (confirm('確定要清空所有煉金日誌與已解鎖成就嗎？')) {
+    localStorage.removeItem('alchemy_roulette_save');
+    location.reload();
+  }
+}
+
+document.getElementById('crt-layer').style.display = saveData.crtEnabled ? 'block' : 'none';
+document.getElementById('candle-light').style.opacity = saveData.candleIntensity;
+updateLobbyAchCount();
+</script>
+<!-- ==================== 煉金輪盤終極擴充模組 (Part 1 / 3) ==================== -->
+<style>
+  /* 頂部狀態列 */
+  #rpg-status-hud {
+    position: absolute;
+    top: 10px;
+    left: 24px;
+    right: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(18, 12, 10, 0.94);
+    border: 2px solid var(--gold);
+    padding: 6px 14px;
+    z-index: 55;
+    font-size: 13px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.85);
+  }
+  .hud-stats { display: flex; gap: 10px; color: #e6d5bc; flex-wrap: wrap; }
+  .hud-gold { color: var(--gold); font-weight: bold; font-size: 14px; white-space: nowrap; }
+
+  /* 對局中可摺疊屬性與懸賞面板 */
+  #battle-hud-toggle {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 56;
+    display: none;
+    padding: 4px 12px;
+    font-size: 13px;
+    background: rgba(24, 15, 12, 0.95);
+  }
+  #battle-drawer {
+    position: absolute;
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 680px;
+    max-width: 94%;
+    background: rgba(18, 12, 10, 0.97);
+    border: 2px solid var(--gold);
+    padding: 12px 16px;
+    z-index: 58;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.95);
+  }
+  .drawer-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    font-size: 12.5px;
+    color: #e6d5bc;
+    border-bottom: 1px solid #4a352d;
+    padding-bottom: 6px;
+  }
+  .equipped-relics-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 96px;
+    overflow-y: auto;
+  }
+  .mini-relic-icon {
+    width: 28px;
+    height: 28px;
+    background: #241815;
+    border: 1px solid #8c8c8c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    cursor: help;
+  }
+  .mini-relic-icon.q-rare { border-color: #339af0; }
+  .mini-relic-icon.q-epic { border-color: #be4bdb; }
+  .mini-relic-icon.q-mythic { border-color: #ff922b; }
+  .mini-relic-icon.q-abyss { border-color: #f06595; box-shadow: 0 0 6px #f06595; }
+  .mini-relic-icon.q-easter { border-color: #ffd43b; box-shadow: 0 0 8px #ffd43b; }
+
+  /* 彈出視窗共用樣式 */
+  .ext-modal {
+    position: absolute;
+    inset: 20px 32px;
+    background: #1a1210;
+    color: #e8dcc8;
+    border: 6px solid var(--gold);
+    box-shadow: 0 0 0 4px #090605, 0 20px 60px rgba(0,0,0,0.95);
+    z-index: 65;
+    display: none;
+    flex-direction: column;
+    padding: 16px 22px;
+  }
+  .ext-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #4a352d;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .filter-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .filter-btn {
+    background: #261915;
+    border: 1px solid #6e5244;
+    color: #cbbba0;
+    padding: 4px 9px;
+    font-family: 'DotGothic16', monospace;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .filter-btn.active { border-color: var(--gold); color: var(--gold); background: #3d2720; }
+  .ext-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    overflow-y: auto;
+    flex: 1;
+    padding-right: 6px;
+  }
+  .ext-card {
+    background: #241815;
+    border: 2px solid #5c4338;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .ext-card h4 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .ext-card p { margin: 0; font-size: 12px; color: #bfb099; line-height: 1.4; }
+  .ext-card button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  /* 品質顏色 */
+  .q-common { border-color: #8c8c8c; } .q-common h4 { color: #d9d9d9; }
+  .q-rare { border-color: #339af0; } .q-rare h4 { color: #74c0fc; }
+  .q-epic { border-color: #be4bdb; } .q-epic h4 { color: #e599f7; }
+  .q-mythic { border-color: #ff922b; } .q-mythic h4 { color: #ffc078; }
+  .q-abyss { border-color: #e64980; background: #26131c; } .q-abyss h4 { color: #faa2c1; }
+  .q-easter { border-color: #fcc419; background: #292112; } .q-easter h4 { color: #ffe066; }
+  .badge-q { font-size: 11px; padding: 1px 5px; border: 1px solid currentColor; }
+
+  /* 深淵之眼閃爍毒藥效果 */
+  .potion-slot.abyss-eye-warn {
+    border-color: #ff2a2a !important;
+    animation: pulsePoison 0.9s infinite alternate;
+  }
+  @keyframes pulsePoison {
+    from { box-shadow: 0 0 4px #ff2a2a; transform: scale(1); }
+    to { box-shadow: 0 0 18px #ff0000, inset 0 0 10px rgba(255,0,0,0.6); transform: scale(1.08); }
+  }
+
+  /* 職業與難度雙欄選擇 */
+  .prep-split { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; flex: 1; overflow: hidden; }
+  .prep-col { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-right: 4px; }
+  .select-card {
+    background: #261915;
+    border: 2px solid #5c4338;
+    padding: 9px 12px;
+    cursor: pointer;
+    text-align: left;
+    font-family: 'DotGothic16', monospace;
+    color: #e8dcc8;
+  }
+  .select-card.selected { border-color: var(--gold); background: #3b261f; box-shadow: inset 0 0 10px rgba(229,184,75,0.25); }
+
+  /* 小遊戲區 */
+  #minigame-stage {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #120c0a; border: 2px dashed #4a352d; padding: 18px; text-align: center;
+  }
+  .timing-bar { width: 460px; height: 36px; background: #2b1d18; border: 3px solid var(--gold); position: relative; margin: 18px 0; overflow: hidden; }
+  .timing-zone { position: absolute; top: 0; bottom: 0; left: 38%; width: 24%; background: rgba(57, 255, 20, 0.38); border-left: 2px solid var(--poison); border-right: 2px solid var(--poison); }
+  .timing-cursor { position: absolute; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; }
+  .rune-pad { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+  .rune-btn { width: 56px; height: 56px; font-size: 26px; background: #2b1d18; border: 2px solid var(--gold); cursor: pointer; }
+
+  /* 場景裝飾層 */
+  #decor-layer { position: absolute; inset: 0; pointer-events: none; z-index: 15; }
+  .decor-item { position: absolute; font-size: 38px; filter: drop-shadow(0 4px 8px #000); animation: floatDecor 3s ease-in-out infinite alternate; }
+  @keyframes floatDecor { from { transform: translateY(0px); } to { transform: translateY(-6px); } }
+
+  /* 高級彩蛋解鎖全螢幕特效 */
+  #easter-cinematic {
+    position: absolute; inset: 0; background: radial-gradient(circle, rgba(45,32,12,0.96) 0%, rgba(5,4,5,0.98) 100%);
+    z-index: 99; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    animation: fadeInCine 0.4s ease-out;
+  }
+  @keyframes fadeInCine { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: scale(1); } }
+  .easter-halo {
+    font-size: 84px; margin-bottom: 14px;
+    animation: spinGlow 2.5s linear infinite;
+    filter: drop-shadow(0 0 25px #ffd43b);
+  }
+  @keyframes spinGlow { 0% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.12) rotate(4deg); } 100% { transform: scale(1) rotate(-4deg); } }
+</style>
+
+<!-- 場景裝飾圖層 -->
+<div id="decor-layer"></div>
+
+<!-- 彩蛋高級解鎖過場特效 -->
+<div id="easter-cinematic">
+  <div style="color:#ffd43b; letter-spacing:4px; font-size:15px; margin-bottom:8px;">✦ 禁忌因果律共鳴・隱藏彩蛋覺醒 ✦</div>
+  <div class="easter-halo" id="ec-icon">🔮</div>
+  <h2 id="ec-title" style="color:#ffe066; font-size:32px; margin:0 0 10px 0; text-shadow:0 0 15px rgba(255,212,59,0.7);"></h2>
+  <p id="ec-desc" style="color:#e8dcc8; font-size:16px; max-width:540px; line-height:1.6; margin-bottom:24px;"></p>
+  <button class="px-btn" style="border-color:#ffd43b; color:#ffd43b;" onclick="document.getElementById('easter-cinematic').style.display='none'">收下禁忌聖物</button>
+</div>
+
+<!-- 職業與難度選擇契約視窗 -->
+<div class="ext-modal" id="difficulty-modal">
+  <div class="ext-header">
+    <h3 style="margin:0; color:var(--gold);">🩸 血契儀式：選擇流派職業與對手強度</h3>
+    <div style="display:flex; gap:10px;">
+      <button class="px-btn" style="border-color:#51cf66; color:#51cf66;" onclick="confirmStartBattle()">▶ 簽署契約開戰</button>
+      <button class="px-btn" onclick="closeExtModal('difficulty-modal')">✖ 取消</button>
+    </div>
+  </div>
+  <div class="prep-split">
+    <div class="prep-col" id="class-select-list"></div>
+    <div class="prep-col" id="diff-select-list"></div>
+  </div>
+</div>
+
+<!-- 訓練所、聖物庫與場景抽獎視窗 -->
+<div class="ext-modal" id="training-modal">
+  <div class="ext-header">
+    <div style="display:flex; gap:8px;">
+      <button class="px-btn" onclick="switchTrainingView('train')">🏋️ 屬性鍛鍊</button>
+      <button class="px-btn" onclick="switchTrainingView('gear')">🛡️ 聖物圖鑑 (53件)</button>
+      <button class="px-btn" onclick="switchTrainingView('gacha')">🎰 工坊裝飾抽獎</button>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span id="modal-gold-display" style="color:var(--gold); font-weight:bold; font-size:14px;">💰 150 G | 🎟️ 0</span>
+      <button class="px-btn" style="border-color:#ff8787; color:#ff8787; font-size:13px;" onclick="washPlayerProgress()">🔄 洗滌(退80%)</button>
+      <button class="px-btn" onclick="closeExtModal('training-modal')">✖ 離開</button>
+    </div>
+  </div>
+  <div id="training-body" style="flex:1; display:flex; flex-direction:column; overflow:hidden;"></div>
+</div>
+<!-- ==================== 煉金輪盤終極擴充模組 (Part 2 / 3) ==================== -->
+<script>
+(function() {
+  const viewport = document.getElementById('game-viewport');
+
+  // 1. 擴充成就至 20 個（無縫寫入原本禁書的 ACHIEVEMENTS_DB）
+  const EXTRA_ACHIEVEMENTS = [
+    { id: 'relic_1',      name: '聖物學徒',     desc: '購買並擁有第 1 件商店聖物裝備。', icon: '💍' },
+    { id: 'relic_15',     name: '寶庫收藏家',   desc: '累積收集 15 件商店聖物裝備。', icon: '🧰' },
+    { id: 'relic_44',     name: '全知全能聖者', desc: '集齊全部 44 件四階品質商店聖物！', icon: '🌟' },
+    { id: 'mythic_owner', name: '神話降臨',     desc: '獲得任意一件【神話】品質的聖物裝備。', icon: '🔥' },
+    { id: 'train_master', name: '苦行煉金師',   desc: '在訓練所中累積鍛鍊成功 5 次。', icon: '💪' },
+    { id: 'memory_god',   name: '超凡記憶力',   desc: '在 8 個以上符文的高難度元素記憶中成功。', icon: '🧠' },
+    { id: 'rich_man',     name: '黃金煉金術',   desc: '單次持有金幣突破 2,500 G。', icon: '💰' },
+    { id: 'nightmare_win',name: '噩夢終結者',   desc: '在「深淵真理大導師（噩夢）」難度下獲勝。', icon: '😈' },
+    { id: 'boss_slayer',  name: '弑神者之證',   desc: '擊敗誇張數值的「混沌禁忌大魔王」！', icon: '👑' },
+    { id: 'endless_20',   name: '深淵凝視者',   desc: '無盡深淵突破第 20 層，覺醒【深淵之眼】。', icon: '👁️‍🗨️' },
+    { id: 'endless_40',   name: '不滅之魂',     desc: '無盡深淵突破第 40 層，覺醒【不滅靈魂坩堝】。', icon: '⚱️' },
+    { id: 'easter_hunter',name: '禁忌探秘者',   desc: '發現並覺醒至少 3 個隱藏彩蛋聖物。', icon: '🕵️' }
+  ];
+  if (typeof ACHIEVEMENTS_DB !== 'undefined') {
+    EXTRA_ACHIEVEMENTS.forEach(a => {
+      if (!ACHIEVEMENTS_DB.some(x => x.id === a.id)) ACHIEVEMENTS_DB.push(a);
+    });
+  }
+
+  // 2. 五大煉金術師職業流派
+  const CLASSES_DB = [
+    { id: 'apprentice', name: '⚖️ 見習煉金師（均衡）', desc: '無特殊負面限制，各項能力穩定發揮，適合熟悉戰局。' },
+    { id: 'toxic',      name: '☠️ 狂熱毒理師（爆發）', desc: '每局開局自帶 1 顆【濃縮毒晶】，逼對手喝毒時額外 +15% 暴擊；代價：初始生命 -1。' },
+    { id: 'gambler',    name: '🎲 幸運賭徒（生財）',   desc: '自己喝下甘甜藥水有 20% 機率額外獲得 +30G，戰勝賞金 +15%；代價：初始道具 -1。' },
+    { id: 'scholar',    name: '📖 秘法學者（道具流）', desc: '每輪調配藥水時額外獲得 1 件隨機道具；代價：初始生命 -1。' },
+    { id: 'ascetic',    name: '🧘 苦行修道士（鐵壁）', desc: '生命上限 +2 且劇毒閃避 +10%；代價：無法使用【濃縮毒晶】與【混沌沙漏】。' }
+  ];
+
+  // 3. 44 件商店聖物（11 系列 × 4 品質）
+  const QUALITIES = [
+    { id: 'common', label: '普通', price: 120 },
+    { id: 'rare',   label: '精良', price: 280 },
+    { id: 'epic',   label: '史詩', price: 620 },
+    { id: 'mythic', label: '神話', price: 1350 }
+  ];
+  const GEAR_ARCHETYPES = [
+    { code: 'hp',        icon: '❤️', prefix: '巨人之心',     statKey: 'bonusHp',      vals: [0, 0, 1, 1],    unit: '點', desc: '永久提升生命值上限', note: ['生命能量微幅共鳴（洞察 +1%）', '生命能量微幅共鳴（洞察 +2%）', '永久提升生命上限 +1 點', '永久提升生命上限 +1 點'] },
+    { code: 'insight',   icon: '👁️', prefix: '真理單片鏡',   statKey: 'insight',      vals: [2, 4, 6, 9],    unit: '%',  desc: '每輪第一瓶藥水自動看穿成分的機率提升' },
+    { code: 'greed',     icon: '💰', prefix: '貪婪商會徽章', statKey: 'greedBonus',   vals: [4, 7, 10, 15],  unit: '%',  desc: '對局結束時獲得的契約金幣賞金提升' },
+    { code: 'supply',    icon: '🎒', prefix: '次元煉金袋',   statKey: 'supplyChance', vals: [5, 10, 15, 22], unit: '%',  desc: '每輪重新調配藥水時額外獲得 1 件道具的機率提升' },
+    { code: 'shield',    icon: '🛡️', prefix: '翡翠抗毒護符', statKey: 'shieldChance', vals: [4, 7, 11, 16],  unit: '%',  desc: '每局首次喝下劇毒時自動觸發護符抵擋傷害的機率提升' },
+    { code: 'sweetg',    icon: '🎲', prefix: '幸運煉金骰',   statKey: 'sweetGold',    vals: [3, 6, 10, 15],  unit: 'G',  desc: '自己喝下甘甜藥水時立刻獲得額外金幣' },
+    { code: 'poisonDmg', icon: '☠️', prefix: '腐蝕劇毒指環', statKey: 'critDmgChance',vals: [3, 6, 9, 14],   unit: '%',  desc: '逼對手喝下劇毒時額外追加 1 點腐蝕傷害的機率提升' },
+    { code: 'dodge',     icon: '💨', prefix: '幻影披風',     statKey: 'dodgeChance',  vals: [2, 3, 5, 7],    unit: '%',  desc: '喝下劇毒魔藥時閃避該次傷害的機率提升' },
+    { code: 'lifesteal', icon: '🧛', prefix: '猩紅吸血聖杯', statKey: 'vampChance',   vals: [2, 4, 6, 9],    unit: '%',  desc: '對手受到劇毒傷害時吸取回復 1 點生命的機率提升' },
+    { id: 'thorns',    icon: '🌵', prefix: '荊棘反噬甲',   statKey: 'thornChance',  vals: [2, 4, 6, 9],    unit: '%',  desc: '自己受到劇毒傷害時反彈 1 點傷害給對手的機率提升' },
+    { code: 'itemGold',  icon: '⚗️', prefix: '魔導回收儀',   statKey: 'itemGold',     vals: [2, 4, 6, 10],   unit: 'G',  desc: '戰鬥中每使用 1 個煉金道具立刻轉化為金幣' }
+  ];
+
+  const ALL_RELICS = [];
+  GEAR_ARCHETYPES.forEach(arch => {
+    QUALITIES.forEach((q, qIdx) => {
+      const val = arch.vals[qIdx];
+      const actualKey = (arch.code === 'hp' && val === 0) ? 'insight' : arch.statKey;
+      const actualVal = (arch.code === 'hp' && val === 0) ? (qIdx + 1) : val;
+      ALL_RELICS.push({
+        id: `${arch.code}_${q.id}`,
+        category: 'shop',
+        quality: q.id,
+        qLabel: q.label,
+        name: `【${q.label}】${arch.prefix}`,
+        icon: arch.icon,
+        price: q.price,
+        statKey: actualKey,
+        bonusVal: actualVal,
+        desc: arch.note ? arch.note[qIdx] : `${arch.desc} +${actualVal}${arch.unit}。`
+      });
+    });
+  });
+
+  // 4. 4 件無盡模式專屬深淵聖遺物（20 / 40 / 60 / 80 層解鎖）
+  const ABYSS_RELICS = [
+    { id: 'abyss_20', category: 'abyss', quality: 'abyss', qLabel: '深淵20層', name: '【深淵】深淵之眼', icon: '👁️‍🗨️', desc: '無盡第 20 層專屬：每輪調配後，隨機標記 1 瓶劇毒魔藥使其發出紅色脈衝閃爍警告。' },
+    { id: 'abyss_40', category: 'abyss', quality: 'abyss', qLabel: '深淵40層', name: '【深淵】不滅靈魂坩堝', icon: '⚱️', desc: '無盡第 40 層專屬：每局一次，受到致命劇毒傷害歸零時強制鎖血保留 1 點生命（不清空毒藥）。' },
+    { id: 'abyss_60', category: 'abyss', quality: 'abyss', qLabel: '深淵60層', name: '【深淵】因果逆轉時鐘', icon: '🕰️', desc: '無盡第 60 層專屬：連續對自己喝下 4 瓶甘甜藥水時，直接令對手陷入禁錮（跳過下回合）。' },
+    { id: 'abyss_80', category: 'abyss', quality: 'abyss', qLabel: '深淵80層', name: '【深淵】真理賢者之石', icon: '💠', desc: '無盡第 80 層專屬：使用任何煉金道具時，有 10% 機率不消耗該道具。' }
+  ];
+  ABYSS_RELICS.forEach(r => ALL_RELICS.push(r));
+
+  // 5. 5 件隱藏高風險高回報彩蛋聖物
+  const EASTER_RELICS = [
+    { id: 'easter_ach',    category: 'easter', quality: 'easter', qLabel: '彩蛋・全成就', name: '【禁忌】全知禁忌魔典', icon: '📕', desc: '正面：每輪自動看穿前 2 瓶藥水；代價：自己喝下劇毒時額外多受 1 點傷害。' },
+    { id: 'easter_fail',   category: 'easter', quality: 'easter', qLabel: '彩蛋・苦行者', name: '【禁忌】不屈受虐狂之面', icon: '🎭', desc: '正面：受劇毒傷害時獲得 +25G 且 35% 機率反彈 1 傷；代價：每輪開始隨機丟棄 1 件道具。' },
+    { id: 'easter_text',   category: 'easter', quality: 'easter', qLabel: '彩蛋・洞察者', name: '【禁忌】文字煉金術師之眼', icon: '🧐', desc: '正面：使用道具時 15% 機率複製出 1 件隨機道具；代價：戰勝賞金減少 20%。' },
+    { id: 'easter_title',  category: 'easter', quality: 'easter', qLabel: '彩蛋・時空盜', name: '【禁忌】虛空耳語懷錶', icon: '⏱️', desc: '正面：自己喝甘甜藥水時 20% 機率直接跳過對手下回合；代價：初始生命上限 -1。' },
+    { id: 'easter_clutch', category: 'easter', quality: 'easter', qLabel: '彩蛋・狂賭徒', name: '【禁忌】血月獻祭聖盃', icon: '🍷', desc: '正面與代價：全場所有劇毒基礎傷害永久 +1（敵我雙方皆適用，極限秒殺流）。' }
+  ];
+  EASTER_RELICS.forEach(r => ALL_RELICS.push(r));
+
+  // 6. 6 種工坊場景裝飾（5 張抽獎券抽一次）
+  const DECORS_DB = [
+    { id: 'd_skull',  icon: '🕯️', name: '黃金骷髏燭台',   style: 'top: 58px; left: 32px;' },
+    { id: 'd_book',   icon: 'Floating📖', disp: '📖', name: '懸浮禁忌魔導書', style: 'top: 64px; right: 38px;' },
+    { id: 'd_egg',    icon: '🥚', name: '深淵黑龍之卵',   style: 'bottom: 18px; left: 28px;' },
+    { id: 'd_astro',  icon: '🔭', name: '星象觀測儀',     style: 'bottom: 18px; right: 32px;' },
+    { id: 'd_dragon', icon: '🐉', name: '煉金幼龍標本',   style: 'top: 120px; left: 18px;' },
+    { id: 'd_crown',  icon: '👑', name: '古王虛空王冠',   style: 'top: 120px; right: 20px;' }
+  ];
+
+  // 7. 懸賞任務池（每局隨機指派 1 個，達成發 1 張抽獎券）
+  const BOUNTIES_DB = [
+    { id: 'no_elixir',   desc: '【懸賞】整場契約不使用任何「生命靈藥」獲勝', check: (ctx) => ctx.win && ctx.elixirsUsed === 0 },
+    { id: 'use_5_items', desc: '【懸賞】單場契約累積使用 5 個以上煉金道具並獲勝', check: (ctx) => ctx.win && ctx.itemsUsed >= 5 },
+    { id: 'self_sweet3', desc: '【懸賞】單場契約累積對自己喝下 3 瓶以上甘甜藥水並獲勝', check: (ctx) => ctx.win && ctx.selfSweets >= 3 },
+    { id: 'full_hp_win', desc: '【懸賞】在滿血狀態下擊敗對手贏得契約', check: (ctx) => ctx.win && state.playerHp >= state.maxHp },
+    { id: 'fast_win',    desc: '【懸賞】僅用 2 個小局（2:0 完封）贏得契約', check: (ctx) => ctx.win && state.dealerWins === 0 }
+  ];
+
+  // 8. 無盡模式「深淵異變詞綴」（每 5 層切換）
+  const MUTATIONS_DB = [
+    { id: 'none',       name: '平靜深淵', desc: '無特殊環境異變。' },
+    { id: 'double_dmg', name: '☠️ 劇毒沸騰', desc: '本層所有劇毒基礎傷害變為 2 點！' },
+    { id: 'scarce',     name: '🎒 物質匱乏', desc: '本層每輪調配時雙方僅獲得 1 件道具！' },
+    { id: 'rich_abyss', name: '💰 黃金狂潮', desc: '本層突破賞金額外 +50%，但莊家血量 +2！' }
+  ];
+
+  // 9. 存檔讀寫與全域共享狀態
+  const defaultSave = {
+    gold: 150,
+    tickets: 0,
+    selectedClass: 'apprentice',
+    difficulty: 'normal',
+    trainSuccessCount: 0,
+    trainFailCount: 0,
+    endlessBest: 0,
+    spentGold: 0, // 記錄購買商店聖物與訓練所花費的金幣，供洗滌退還 80%
+    stats: { bonusHp: 0, insight: 0, greedBonus: 0, supplyChance: 0, shieldChance: 0, sweetGold: 0, critDmgChance: 0, dodgeChance: 0, vampChance: 0, thornChance: 0, itemGold: 0 },
+    ownedRelics: [], // 包含商店聖物、深淵聖遺物、彩蛋聖物 ID
+    ownedDecors: []
+  };
+
+  let rpgSave = null;
+  try { rpgSave = JSON.parse(localStorage.getItem('alchemy_rpg_final_v1')); } catch (e) {}
+  if (!rpgSave || typeof rpgSave.gold !== 'number' || isNaN(rpgSave.gold)) {
+    rpgSave = JSON.parse(JSON.stringify(defaultSave));
+  }
+  if (!Array.isArray(rpgSave.ownedRelics)) rpgSave.ownedRelics = [];
+  if (!Array.isArray(rpgSave.ownedDecors)) rpgSave.ownedDecors = [];
+
+  function saveRpg() {
+    rpgSave.gold = Math.max(0, Math.floor(Number(rpgSave.gold) || 0));
+    rpgSave.tickets = Math.max(0, Math.floor(Number(rpgSave.tickets) || 0));
+    if (rpgSave.gold >= 2500 && typeof unlockAchievement === 'function') unlockAchievement('rich_man');
+    localStorage.setItem('alchemy_rpg_final_v1', JSON.stringify(rpgSave));
+    if (window._refreshAllExtUI) window._refreshAllExtUI();
+  }
+
+  // 將資料庫掛載到內部共享物件，供 Part 3 邏輯與 UI 呼叫
+  window._EXT = {
+    viewport, CLASSES_DB, QUALITIES, ALL_RELICS, ABYSS_RELICS, EASTER_RELICS,
+    DECORS_DB, BOUNTIES_DB, MUTATIONS_DB, defaultSave,
+    getSave: () => rpgSave,
+    saveRpg,
+    hasRelic: (id) => rpgSave.ownedRelics.includes(id),
+    grantSpecialRelic: function(id) {
+      if (rpgSave.ownedRelics.includes(id)) return;
+      const relic = ALL_RELICS.find(r => r.id === id);
+      if (!relic) return;
+      rpgSave.ownedRelics.push(id);
+      saveRpg();
+      // 檢查彩蛋收集成就
+      const easterCount = rpgSave.ownedRelics.filter(x => x.startsWith('easter_')).length;
+      if (easterCount >= 3 && typeof unlockAchievement === 'function') unlockAchievement('easter_hunter');
+      // 觸發高級全螢幕解鎖特效
+      AudioEngine.sfxSweet();
+      setTimeout(() => AudioEngine.sfxSweet(), 180);
+      document.getElementById('ec-icon').innerText = relic.icon;
+      document.getElementById('ec-title').innerText = relic.name;
+      document.getElementById('ec-desc').innerText = relic.desc;
+      document.getElementById('easter-cinematic').style.display = 'flex';
+    }
+  };
+})();
+</script>
+<!-- ==================== 煉金輪盤終極擴充模組 (Part 3 / 3) ==================== -->
+<script>
+(function() {
+  const EXT = window._EXT;
+  const viewport = EXT.viewport;
+  const rpgSave = EXT.getSave();
+
+  // 1. 建立頂部狀態列、對局摺疊按鈕與抽屜
+  const hudEl = document.createElement('div');
+  hudEl.id = 'rpg-status-hud';
+  hudEl.innerHTML = `<div class="hud-stats" id="hud-stats-text"></div><div class="hud-gold" id="hud-gold-text">💰 150 G | 🎟️ 0</div>`;
+  viewport.appendChild(hudEl);
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.id = 'battle-hud-toggle';
+  toggleBtn.className = 'px-btn';
+  toggleBtn.onclick = toggleBattleDrawer;
+  viewport.appendChild(toggleBtn);
+
+  const drawerEl = document.createElement('div');
+  drawerEl.id = 'battle-drawer';
+  viewport.appendChild(drawerEl);
+
+  viewport.appendChild(document.getElementById('decor-layer'));
+  viewport.appendChild(document.getElementById('easter-cinematic'));
+  viewport.appendChild(document.getElementById('difficulty-modal'));
+  viewport.appendChild(document.getElementById('training-modal'));
+
+  let drawerOpen = false;
+  function toggleBattleDrawer() {
+    AudioEngine.sfxClick();
+    drawerOpen = !drawerOpen;
+    drawerEl.style.display = drawerOpen ? 'flex' : 'none';
+    if (drawerOpen) renderBattleDrawer();
+  }
+
+  // 2. 渲染工坊場景裝飾
+  function renderDecors() {
+    const layer = document.getElementById('decor-layer');
+    layer.innerHTML = '';
+    rpgSave.ownedDecors.forEach(did => {
+      const d = EXT.DECORS_DB.find(x => x.id === did);
+      if (d) {
+        const el = document.createElement('div');
+        el.className = 'decor-item';
+        el.style.cssText = d.style;
+        el.innerText = d.disp || d.icon;
+        layer.appendChild(el);
+      }
+    });
+  }
+
+  // 3. 大廳改造與 2 個大廳隱藏彩蛋埋設
+  function initLobbyAndEasterEggs() {
+    const deskObjects = document.querySelectorAll('#lobby-screen .desk-object');
+    if (deskObjects.length >= 3) {
+      const thirdObj = deskObjects[2];
+      thirdObj.setAttribute('onclick', 'openTrainingHall()');
+      thirdObj.querySelector('.pixel-art-icon').innerText = '⚒️';
+      thirdObj.querySelector('.obj-label').innerText = '進入《煉金訓練所》';
+      const subEl = thirdObj.querySelector('.obj-sub');
+      subEl.id = 'lobby-training-sub';
+    }
+
+    // 彩蛋 3：點擊首頁底部提示文字中的「道具」兩字
+    const hints = document.querySelectorAll('#lobby-screen > div');
+    const bottomHint = hints[hints.length - 1];
+    if (bottomHint && bottomHint.innerText.includes('道具')) {
+      bottomHint.innerHTML = bottomHint.innerHTML.replace('道具', '<span id="easter-word-item" style="cursor:pointer;">道具</span>');
+      const wordEl = document.getElementById('easter-word-item');
+      if (wordEl) {
+        wordEl.onclick = () => EXT.grantSpecialRelic('easter_text');
+      }
+    }
+
+    // 彩蛋 4：連續點擊大廳主標題「暗黑煉金輪盤」5 次
+    const titleH1 = document.querySelector('#lobby-screen .game-title h1');
+    if (titleH1) {
+      let titleClicks = 0;
+      titleH1.style.cursor = 'pointer';
+      titleH1.onclick = () => {
+        titleClicks++;
+        AudioEngine.sfxClick();
+        if (titleClicks >= 5) {
+          titleClicks = 0;
+          EXT.grantSpecialRelic('easter_title');
+        }
+      };
+    }
+
+    window.updateLobbyAchCount = function() {
+      if (saveData && saveData.unlockedAchievements.length >= ACHIEVEMENTS_DB.length) {
+        EXT.grantSpecialRelic('easter_ach');
+      }
+      refreshAllUI();
+    };
+    window._refreshAllExtUI = refreshAllUI;
+    renderDecors();
+    refreshAllUI();
+  }
+
+  function refreshAllUI() {
+    const s = rpgSave.stats;
+    const capHp = Math.min(6, s.bonusHp);
+    const capInsight = Math.min(50, s.insight);
+    const capDodge = Math.min(40, s.dodgeChance);
+    const capShield = Math.min(55, s.shieldChance);
+
+    const hudStats = document.getElementById('hud-stats-text');
+    const hudGold = document.getElementById('hud-gold-text');
+    const modalGold = document.getElementById('modal-gold-display');
+    const lobbySub = document.getElementById('lobby-training-sub');
+
+    if (hudStats) {
+      hudStats.innerHTML = `
+        <span>❤️生命:+${capHp}</span>
+        <span>👁️洞察:${capInsight}%</span>
+        <span>🛡️護符:${capShield}%</span>
+        <span>💨閃避:${capDodge}%</span>
+        <span>💰賞金:+${s.greedBonus}%</span>
+        <span>🏆成就:${saveData ? saveData.unlockedAchievements.length : 0}/${ACHIEVEMENTS_DB.length}</span>
+      `;
+    }
+    if (hudGold) hudGold.innerText = `💰 ${rpgSave.gold} G | 🎟️ ${rpgSave.tickets}`;
+    if (modalGold) modalGold.innerText = `💰 ${rpgSave.gold} G | 🎟️ ${rpgSave.tickets} 張`;
+    if (lobbySub) lobbySub.innerText = `鍛鍊屬性・聖物 (${rpgSave.ownedRelics.length}/53)・裝飾抽獎`;
+    toggleBtn.innerHTML = `📊 屬性與懸賞 (${rpgSave.ownedRelics.length}/53)`;
+    if (drawerOpen) renderBattleDrawer();
+  }
+
+  // 4. 戰鬥狀態追蹤變數（職業、懸賞、無盡異變、深淵聖遺物）
+  let currentBounty = null;
+  let matchStats = { elixirsUsed: 0, itemsUsed: 0, selfSweets: 0 };
+  let stageShieldUsed = false;
+  let stageCrucibleUsed = false; // 第40層深淵聖遺物：不滅靈魂坩堝
+  let abyssEyeTargetIdx = -1;    // 第20層深淵聖遺物：深淵之眼標記位置
+  let endlessFloor = 1;
+  let currentMutation = EXT.MUTATIONS_DB[0];
+  let dealerMaxHpCurrent = 3;
+
+  function renderBattleDrawer() {
+    const s = rpgSave.stats;
+    const cls = EXT.CLASSES_DB.find(c => c.id === rpgSave.selectedClass) || EXT.CLASSES_DB[0];
+    let relicsHtml = '';
+    if (rpgSave.ownedRelics.length === 0) {
+      relicsHtml = `<span style="color:#8c7b65; font-size:12px;">尚未持有任何聖物</span>`;
+    } else {
+      rpgSave.ownedRelics.forEach(rid => {
+        const r = EXT.ALL_RELICS.find(x => x.id === rid);
+        if (r) relicsHtml += `<div class="mini-relic-icon q-${r.quality}" title="${r.name}：${r.desc}">${r.icon}</div>`;
+      });
+    }
+
+    drawerEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--gold);">
+        <span>流派：${cls.name}</span>
+        <span>💰 ${rpgSave.gold} G | 🎟️ ${rpgSave.tickets} 張</span>
+      </div>
+      <div style="background:#261915; border:1px solid #6e5244; padding:5px 10px; font-size:12.5px; color:#ffd43b;">
+        ${currentBounty ? currentBounty.desc : '無懸賞任務'}
+        ${rpgSave.difficulty === 'endless' ? `<br><span style="color:#faa2c1;">🌀 深淵異變【${currentMutation.name}】：${currentMutation.desc}</span>` : ''}
+      </div>
+      <div class="drawer-stats-grid">
+        <span>❤️ 額外生命：+${Math.min(6, s.bonusHp)}</span>
+        <span>👁️ 魔導洞察：${Math.min(50, s.insight)}%</span>
+        <span>🛡️ 抗毒護符：${Math.min(55, s.shieldChance)}%</span>
+        <span>💨 幻影閃避：${Math.min(40, s.dodgeChance)}%</span>
+        <span>☠️ 腐蝕追加：${Math.min(45, s.critDmgChance)}%</span>
+        <span>🧛 吸血共鳴：${Math.min(40, s.vampChance)}%</span>
+        <span>🌵 荊棘反噬：${Math.min(40, s.thornChance)}%</span>
+        <span>🎒 額外補給：${Math.min(65, s.supplyChance)}%</span>
+        <span>💰 賞金加成：+${s.greedBonus}%</span>
+      </div>
+      <div class="equipped-relics-strip">${relicsHtml}</div>
+    `;
+  }
+
+  function setHudMode(inBattle) {
+    hudEl.style.display = inBattle ? 'none' : 'flex';
+    toggleBtn.style.display = inBattle ? 'block' : 'none';
+    if (!inBattle) { drawerOpen = false; drawerEl.style.display = 'none'; }
+  }
+
+  const origReturnToLobby = window.returnToLobby;
+  window.returnToLobby = function() {
+    setHudMode(false);
+    origReturnToLobby();
+    refreshAllUI();
+  };
+
+  // 5. 血契儀式：選擇職業流派與難度模式
+  window.startGame = function() {
+    AudioEngine.sfxClick();
+    renderPrepModal();
+    document.getElementById('difficulty-modal').style.display = 'flex';
+  };
+
+  window.closeExtModal = function(id) {
+    AudioEngine.sfxPage();
+    document.getElementById(id).style.display = 'none';
+    stopMiniGameLoop();
+  };
+
+  function renderPrepModal() {
+    const classCol = document.getElementById('class-select-list');
+    const diffCol = document.getElementById('diff-select-list');
+
+    classCol.innerHTML = `<div style="color:var(--gold); font-size:14px; margin-bottom:2px;">① 選擇煉金流派職業：</div>`;
+    EXT.CLASSES_DB.forEach(c => {
+      const sel = rpgSave.selectedClass === c.id ? 'selected' : '';
+      classCol.innerHTML += `
+        <button class="select-card ${sel}" onclick="window._pickClass('${c.id}')">
+          <div style="font-size:14px; color:var(--gold);">${c.name}</div>
+          <div style="font-size:11.5px; color:#bfb099; margin-top:3px;">${c.desc}</div>
+        </button>
+      `;
+    });
+
+    const diffs = [
+      { id: 'easy',      title: 'Ⅰ. 迷途見習生（簡單）', sub: 'AI 盲飲不使用道具｜賞金 100 G', color: '#8ce99a' },
+      { id: 'normal',    title: 'Ⅱ. 無名煉金術師（標準）', sub: '基本算牌與單片鏡｜賞金 250 G', color: 'var(--gold)' },
+      { id: 'nightmare', title: 'Ⅲ. 深淵真理大導師（噩夢）', sub: '高智商連招 + 額外道具｜賞金 600 G', color: '#ff8787' },
+      { id: 'boss',      title: 'Ⅳ. 混沌禁忌大魔王（魔王戰）', sub: '8~12血 + 深淵腐蝕奪寶｜賞金 1,800 G', color: '#ff4d4d' },
+      { id: 'endless',   title: `Ⅴ. 無盡深淵輪迴（最高：第 ${rpgSave.endlessBest} 層）`, sub: '無限層數 + 每5層異變詞綴 + 專屬深淵聖遺物', color: '#e599f7' }
+    ];
+    diffCol.innerHTML = `<div style="color:var(--gold); font-size:14px; margin-bottom:2px;">② 選擇契約難度與模式：</div>`;
+    diffs.forEach(d => {
+      const sel = rpgSave.difficulty === d.id ? 'selected' : '';
+      diffCol.innerHTML += `
+        <button class="select-card ${sel}" onclick="window._pickDiff('${d.id}')">
+          <div style="font-size:14px; color:${d.color};">${d.title}</div>
+          <div style="font-size:11.5px; color:#bfb099; margin-top:3px;">${d.sub}</div>
+        </button>
+      `;
+    });
+  }
+
+  window._pickClass = function(cid) { AudioEngine.sfxClick(); rpgSave.selectedClass = cid; EXT.saveRpg(); renderPrepModal(); };
+  window._pickDiff = function(did) { AudioEngine.sfxClick(); rpgSave.difficulty = did; EXT.saveRpg(); renderPrepModal(); };
+
+  window.confirmStartBattle = function() {
+    closeExtModal('difficulty-modal');
+    document.getElementById('lobby-screen').style.display = 'none';
+    document.getElementById('result-overlay').style.display = 'none';
+    document.getElementById('battle-screen').style.display = 'flex';
+    setHudMode(true);
+
+    // 隨機指派懸賞任務
+    currentBounty = EXT.BOUNTIES_DB[Math.floor(Math.random() * EXT.BOUNTIES_DB.length)];
+    matchStats = { elixirsUsed: 0, itemsUsed: 0, selfSweets: 0 };
+    endlessFloor = 1;
+    state.stage = 1;
+    state.playerWins = 0;
+    state.dealerWins = 0;
+    setupStage(1);
+  };
+
+  // 6. 戰鬥階段初始化（套用職業、聖物、魔王與無盡異變）
+  const origSetupStage = window.setupStage;
+  window.setupStage = function(stageNum) {
+    stageShieldUsed = false;
+    stageCrucibleUsed = false;
+    origSetupStage(stageNum);
+
+    const cls = rpgSave.selectedClass;
+    let extraHp = Math.min(6, rpgSave.stats.bonusHp);
+    if (cls === 'toxic' || cls === 'scholar') extraHp -= 1;
+    if (cls === 'ascetic') extraHp += 2;
+    if (EXT.hasRelic('easter_title')) extraHp -= 1; // 虛空耳語懷錶代價
+
+    const avatarEl = document.getElementById('dealer-avatar');
+    const nameEl = document.querySelector('#battle-screen .top-bar .character-box .char-header span');
+
+    if (rpgSave.difficulty === 'boss') {
+      const bossHp = 6 + stageNum * 2;
+      state.maxHp = Math.max(2, 4 + extraHp);
+      state.playerHp = state.maxHp;
+      dealerMaxHpCurrent = bossHp;
+      state.dealerHp = bossHp;
+      if (avatarEl) avatarEl.innerText = '👹';
+      if (nameEl) nameEl.innerText = '混沌禁忌大魔王 (BOSS)';
+    } else if (rpgSave.difficulty === 'endless') {
+      // 每 5 層切換深淵異變詞綴
+      if (endlessFloor % 5 === 0) {
+        currentMutation = EXT.MUTATIONS_DB[1 + Math.floor(Math.random() * (EXT.MUTATIONS_DB.length - 1))];
+      } else {
+        currentMutation = EXT.MUTATIONS_DB[0];
+      }
+      const mutHp = currentMutation.id === 'rich_abyss' ? 2 : 0;
+      const floorHp = 3 + Math.floor(endlessFloor * 1.1) + mutHp;
+      state.maxHp = Math.max(2, 4 + extraHp);
+      state.playerHp = state.maxHp;
+      dealerMaxHpCurrent = floorHp;
+      state.dealerHp = floorHp;
+      if (avatarEl) avatarEl.innerText = endlessFloor >= 20 ? '👁️' : (endlessFloor >= 5 ? '💀' : '🧙‍♂️');
+      if (nameEl) nameEl.innerText = `深淵守門人・第 ${endlessFloor} 層`;
+    } else {
+      const baseHp = stageNum === 1 ? 3 : (stageNum === 2 ? 4 : 5);
+      state.maxHp = Math.max(2, baseHp + extraHp);
+      state.playerHp = state.maxHp;
+      dealerMaxHpCurrent = baseHp;
+      state.dealerHp = baseHp;
+      if (avatarEl) avatarEl.innerText = '🧙‍♂️';
+      if (nameEl) nameEl.innerText = rpgSave.difficulty === 'nightmare' ? '深淵真理大導師 (AI)' : '無名煉金術師 (AI)';
+    }
+
+    // 狂熱毒理師開局自帶濃縮毒晶
+    if (cls === 'toxic' && state.playerItems.length < 6) {
+      state.playerItems.push('catalyst');
+    }
+    renderAll();
+  };
+
+  // 7. 藥水調配鉤子（道具補給、深淵之眼閃爍標記、彩蛋負面效果）
+  const origRefillTable = window.refillTable;
+  window.refillTable = function() {
+    origRefillTable();
+    const keys = Object.keys(ITEMS_DB);
+    const cls = rpgSave.selectedClass;
+
+    // 異變：物質匱乏（雙方只留 1 件道具）
+    if (rpgSave.difficulty === 'endless' && currentMutation.id === 'scarce') {
+      state.playerItems = state.playerItems.slice(0, 1);
+      state.dealerItems = state.dealerItems.slice(0, 1);
+    } else {
+      if (cls === 'gambler' && state.playerItems.length > 0) state.playerItems.pop();
+      if (cls === 'scholar' && state.playerItems.length < 6) state.playerItems.push(keys[Math.floor(Math.random() * keys.length)]);
+
+      const supplyProb = Math.min(65, rpgSave.stats.supplyChance);
+      if (supplyProb > 0 && Math.random() * 100 < supplyProb && state.playerItems.length < 6) {
+        state.playerItems.push(keys[Math.floor(Math.random() * keys.length)]);
+      }
+      const aiExtra = rpgSave.difficulty === 'boss' ? 3 : (rpgSave.difficulty === 'nightmare' ? 1 : (rpgSave.difficulty === 'endless' ? Math.min(3, Math.floor(endlessFloor / 3)) : 0));
+      for (let i = 0; i < aiExtra; i++) {
+        if (state.dealerItems.length < 6) state.dealerItems.push(keys[Math.floor(Math.random() * keys.length)]);
+      }
+    }
+
+    // 彩蛋聖物【不屈受虐狂之面】代價：每輪隨機丟棄 1 件道具
+    if (EXT.hasRelic('easter_fail') && state.playerItems.length > 0) {
+      state.playerItems.splice(Math.floor(Math.random() * state.playerItems.length), 1);
+    }
+
+    // 魔導洞察自動看穿第一瓶
+    const insightProb = Math.min(50, rpgSave.stats.insight);
+    if (insightProb > 0 && Math.random() * 100 < insightProb) {
+      state.revealedCurrent = true;
+    }
+
+    // 第 20 層深淵聖遺物【深淵之眼】：隨機鎖定 1 瓶劇毒使其閃爍
+    abyssEyeTargetIdx = -1;
+    if (EXT.hasRelic('abyss_20')) {
+      const poisonIndices = state.potions.map((p, idx) => p === 'poison' ? idx : -1).filter(i => i !== -1);
+      if (poisonIndices.length > 0) {
+        abyssEyeTargetIdx = poisonIndices[Math.floor(Math.random() * poisonIndices.length)];
+      }
+    }
+    renderAll();
+  };
+
+  // 覆寫藥水架渲染：支援【深淵之眼】紅色脈衝閃爍與【全知禁忌魔典】看穿前2瓶
+  const origRenderPotionRack = window.renderPotionRack;
+  window.renderPotionRack = function() {
+    origRenderPotionRack();
+    const slots = document.querySelectorAll('#potion-rack .potion-slot');
+    slots.forEach((slot, idx) => {
+      if (idx >= state.currentIndex) {
+        // 彩蛋【全知禁忌魔典】：看穿前 2 瓶
+        if (EXT.hasRelic('easter_ach') && idx < 2) {
+          slot.innerText = state.potions[idx] === 'poison' ? '☠️' : '💧';
+        }
+        // 深淵20層【深淵之眼】：閃爍標記
+        if (idx === abyssEyeTargetIdx) {
+          slot.classList.add('abyss-eye-warn');
+        }
+      }
+    });
+  };
+
+  window.renderHearts = function(elId, current) {
+    const el = document.getElementById(elId);
+    const max = elId === 'player-hp' ? state.maxHp : dealerMaxHpCurrent;
+    el.innerHTML = '';
+    for (let i = 0; i < max; i++) {
+      const span = document.createElement('span');
+      span.innerText = '❤️';
+      if (i >= current) span.className = 'heart-lost';
+      el.appendChild(span);
+    }
+  };
+
+  // 8. 道具使用鉤子（苦行僧限制、賢者之石10%不消耗、文字煉金術師複製）
+  const origUseItem = window.useItem;
+  window.useItem = function(owner, index) {
+    if (owner === 'player') {
+      if (state.busy || state.turn !== 'player') return;
+      const itemId = state.playerItems[index];
+      if (!itemId) return;
+
+      // 苦行修道士限制
+      if (rpgSave.selectedClass === 'ascetic' && (itemId === 'catalyst' || itemId === 'hourglass')) {
+        setDealerSpeech('「苦行修道士的戒律禁止使用濃縮毒晶與混沌沙漏！」');
+        return;
+      }
+
+      matchStats.itemsUsed++;
+      if (itemId === 'elixir') matchStats.elixirsUsed++;
+
+      if (rpgSave.stats.itemGold > 0) {
+        rpgSave.gold += rpgSave.stats.itemGold;
+        EXT.saveRpg();
+      }
+
+      origUseItem(owner, index);
+
+      // 第 80 層深淵聖遺物【真理賢者之石】：10% 機率不消耗道具
+      if (EXT.hasRelic('abyss_80') && Math.random() < 0.10 && state.playerItems.length < 6) {
+        state.playerItems.push(itemId);
+        setDealerSpeech('「【真理賢者之石】共鳴！剛才使用的煉金道具奇蹟般保留了下來！」');
+        renderAll();
+      }
+      // 彩蛋【文字煉金術師之眼】：15% 機率複製隨機道具
+      if (EXT.hasRelic('easter_text') && Math.random() < 0.15 && state.playerItems.length < 6) {
+        const keys = Object.keys(ITEMS_DB);
+        state.playerItems.push(keys[Math.floor(Math.random() * keys.length)]);
+        renderAll();
+      }
+      return;
+    }
+    origUseItem(owner, index);
+  };
+
+  // 9. 飲用藥水鉤子（所有聖物被動、第40/60層深淵聖遺物、彩蛋5殘血自飲觸發）
+  const origExecuteDrink = window.executeDrink;
+  window.executeDrink = function(actor, target) {
+    const potion = state.potions[state.currentIndex];
+    const s = rpgSave.stats;
+    const cls = rpgSave.selectedClass;
+
+    // 異變：劇毒沸騰 & 彩蛋：血月獻祭聖盃（基礎傷害 +1）
+    if (potion === 'poison') {
+      if (rpgSave.difficulty === 'endless' && currentMutation.id === 'double_dmg') state.damageMultiplier = Math.max(2, state.damageMultiplier);
+      if (EXT.hasRelic('easter_clutch')) state.damageMultiplier += 1;
+    }
+
+    // 甘甜藥水相關被動
+    if (actor === 'player' && target === 'player' && potion === 'sweet') {
+      matchStats.selfSweets++;
+      if (s.sweetGold > 0) { rpgSave.gold += s.sweetGold; EXT.saveRpg(); }
+      if (cls === 'gambler' && Math.random() < 0.20) { rpgSave.gold += 30; EXT.saveRpg(); }
+      // 彩蛋【虛空耳語懷錶】：20% 跳過對手下回合
+      if (EXT.hasRelic('easter_title') && Math.random() < 0.20) {
+        state.dealerShackled = true;
+      }
+      // 第 60 層深淵聖遺物【因果逆轉時鐘】：連續對自己喝下 4 瓶甘甜藥水禁錮對手
+      if (EXT.hasRelic('abyss_60') && (state.consecutiveSelfSweet + 1) >= 4) {
+        state.dealerShackled = true;
+        setTimeout(() => setDealerSpeech('「【因果逆轉時鐘】發動！連續 4 瓶甘甜扭曲了時間，對手遭到禁錮！」'), 650);
+      }
+    }
+
+    // 劇毒藥水相關被動
+    if (potion === 'poison') {
+      if (target === 'player') {
+        const dodgeProb = Math.min(40, s.dodgeChance + (cls === 'ascetic' ? 10 : 0));
+        const shieldProb = Math.min(55, s.shieldChance);
+        let negated = false;
+
+        if (dodgeProb > 0 && Math.random() * 100 < dodgeProb) {
+          state.playerHp += state.damageMultiplier;
+          negated = true;
+          setTimeout(() => setDealerSpeech('「幻影披風發動！你驚險閃避了劇毒侵蝕！」'), 600);
+        } else if (!stageShieldUsed && shieldProb > 0 && Math.random() * 100 < shieldProb) {
+          stageShieldUsed = true;
+          state.playerHp += 1;
+          setTimeout(() => setDealerSpeech('「翡翠護符發光並抵消了 1 點劇毒傷害！」'), 600);
+        }
+
+        // 彩蛋【全知禁忌魔典】代價：喝毒多受 1 傷
+        if (!negated && EXT.hasRelic('easter_ach')) {
+          state.playerHp = Math.max(0, state.playerHp - 1);
+        }
+
+        // 彩蛋【不屈受虐狂之面】：受劇毒獲得 +25G 且 35% 反彈 1 傷
+        if (!negated && EXT.hasRelic('easter_fail')) {
+          rpgSave.gold += 25;
+          EXT.saveRpg();
+          if (Math.random() < 0.35) state.dealerHp = Math.max(0, state.dealerHp - 1);
+        }
+
+        // 荊棘反噬
+        const thornProb = Math.min(40, s.thornChance);
+        if (thornProb > 0 && Math.random() * 100 < thornProb) {
+          state.dealerHp = Math.max(0, state.dealerHp - 1);
+        }
+      } else if (target === 'dealer') {
+        const critProb = Math.min(45, s.critDmgChance + (cls === 'toxic' ? 15 : 0));
+        if (critProb > 0 && Math.random() * 100 < critProb) {
+          state.dealerHp = Math.max(0, state.dealerHp - 1);
+          setTimeout(() => setDealerSpeech('「腐蝕指環共鳴！額外追加了 1 點劇毒傷害！」'), 600);
+        }
+        const vampProb = Math.min(40, s.vampChance);
+        if (vampProb > 0 && Math.random() * 100 < vampProb) {
+          state.playerHp = Math.min(state.maxHp, state.playerHp + 1);
+        }
+      }
+    }
+
+    const wasAtOneHpSelfDrink = (actor === 'player' && target === 'player' && state.playerHp === 1);
+    origExecuteDrink(actor, target);
+
+    // 結算瞬間檢查：第 40 層深淵聖遺物【不滅靈魂坩堝】鎖血 1 點（不清空毒藥）
+    setTimeout(() => {
+      if (state.playerHp <= 0 && EXT.hasRelic('abyss_40') && !stageCrucibleUsed) {
+        stageCrucibleUsed = true;
+        state.playerHp = 1;
+        renderAll();
+        setDealerSpeech('「【不滅靈魂坩堝】燃起幽藍冥火！你從死亡邊緣強行鎖住了 1 點生命！」');
+      }
+      // 彩蛋 5：1 滴血時自己喝下藥水並存活，覺醒【血月獻祭聖盃】
+      if (wasAtOneHpSelfDrink && state.playerHp > 0) {
+        EXT.grantSpecialRelic('easter_clutch');
+      }
+    }, 600);
+  };
+
+  // 10. AI 難度與魔王技能
+  const origAiTurn = window.aiTurn;
+  window.aiTurn = function() {
+    if (rpgSave.difficulty === 'easy') {
+      if (state.turn !== 'dealer') return;
+      executeDrink('dealer', Math.random() < 0.5 ? 'player' : 'dealer');
+      return;
+    }
+    if (rpgSave.difficulty === 'boss' && state.turn === 'dealer' && state.playerItems.length > 0 && Math.random() < 0.35) {
+      const stolenIdx = Math.floor(Math.random() * state.playerItems.length);
+      const stolenId = state.playerItems.splice(stolenIdx, 1)[0];
+      if (state.dealerItems.length < 6) state.dealerItems.push(stolenId);
+      AudioEngine.sfxPoison();
+      setDealerSpeech(`「【魔王領域・深淵腐蝕】你的【${ITEMS_DB[stolenId].name}】被黑霧吞噬了！」`);
+      renderAll();
+      setTimeout(aiTurn, 950);
+      return;
+    }
+    origAiTurn();
+  };
+
+  // 11. 結算、懸賞任務發券、無盡模式20/40/60/80層深淵聖遺物解鎖
+  const origHandleStageEnd = window.handleStageEnd;
+  window.handleStageEnd = function() {
+    if (rpgSave.difficulty === 'endless') {
+      if (state.dealerHp <= 0) {
+        if (state.playerHp === 1) unlockAchievement('survivor');
+        const fl = endlessFloor;
+        if (fl > rpgSave.endlessBest) rpgSave.endlessBest = fl;
+
+        // 檢查 20 / 40 / 60 / 80 層深淵聖遺物解鎖
+        if (fl >= 20) { unlockAchievement('endless_20'); EXT.grantSpecialRelic('abyss_20'); }
+        if (fl >= 40) { unlockAchievement('endless_40'); EXT.grantSpecialRelic('abyss_40'); }
+        if (fl >= 60) { EXT.grantSpecialRelic('abyss_60'); }
+        if (fl >= 80) { EXT.grantSpecialRelic('abyss_80'); }
+
+        const mutMult = currentMutation.id === 'rich_abyss' ? 1.5 : 1.0;
+        const floorReward = Math.round((150 + fl * 90) * (1 + rpgSave.stats.greedBonus / 100) * mutMult);
+        rpgSave.gold += floorReward;
+        EXT.saveRpg();
+
+        const overlay = document.getElementById('result-overlay');
+        overlay.style.display = 'flex';
+        document.getElementById('result-title').innerText = `🌀 無盡深淵・第 ${fl} 層突破！`;
+        document.getElementById('result-title').style.color = '#e599f7';
+        document.getElementById('result-desc').innerHTML = `獲得層數賞金 <strong style="color:var(--gold);">+${floorReward} G</strong>（持有：${rpgSave.gold} G）`;
+        overlay.querySelector('div').innerHTML = `
+          <button class="px-btn" onclick="returnToLobby()">帶著賞金返回煉金桌</button>
+          <button class="px-btn" style="border-color:#e599f7; color:#e599f7;" onclick="window._nextEndlessFloor()">繼續深入第 ${fl + 1} 層 ▶</button>
+        `;
+      } else {
+        setHudMode(false);
+        const overlay = document.getElementById('result-overlay');
+        overlay.style.display = 'flex';
+        document.getElementById('result-title').innerText = `💀 止步於無盡深淵第 ${endlessFloor} 層`;
+        document.getElementById('result-title').style.color = '#ff4d4d';
+        document.getElementById('result-desc').innerText = `歷史最高紀錄：第 ${rpgSave.endlessBest} 層。`;
+        overlay.querySelector('div').innerHTML = `
+          <button class="px-btn" onclick="returnToLobby()">返回煉金桌</button>
+          <button class="px-btn" onclick="confirmStartBattle()">重新挑戰</button>
+        `;
+      }
+      return;
+    }
+    origHandleStageEnd();
+  };
+
+  window._nextEndlessFloor = function() {
+    AudioEngine.sfxClick();
+    document.getElementById('result-overlay').style.display = 'none';
+    endlessFloor++;
+    setupStage(1);
+  };
+
+  const origShowResult = window.showResult;
+  window.showResult = function(isWin) {
+    setHudMode(false);
+    origShowResult(isWin);
+    const overlay = document.getElementById('result-overlay');
+    overlay.querySelector('div').innerHTML = `
+      <button class="px-btn" onclick="returnToLobby()">返回煉金桌</button>
+      <button class="px-btn" onclick="startGame()">再次簽署血契</button>
+    `;
+
+    const diffMap = { easy: 100, normal: 250, nightmare: 600, boss: 1800 };
+    const baseGold = diffMap[rpgSave.difficulty] || 250;
+    let statMult = 1 + (rpgSave.stats.greedBonus / 100) + (rpgSave.selectedClass === 'gambler' ? 0.15 : 0);
+    if (EXT.hasRelic('easter_text')) statMult *= 0.8; // 文字煉金術師之眼代價：-20% 賞金
+
+    const reward = isWin ? Math.round(baseGold * statMult) : Math.round(baseGold * 0.2);
+    rpgSave.gold += reward;
+
+    let bountyMsg = '';
+    if (currentBounty && currentBounty.check({ win: isWin, ...matchStats })) {
+      rpgSave.tickets += 1;
+      bountyMsg = `<br><span style="color:#74c0fc;">🎟️ 懸賞任務達成！獲得深淵抽獎券 +1 張（目前持有：${rpgSave.tickets} 張）</span>`;
+    }
+    EXT.saveRpg();
+
+    if (isWin && rpgSave.difficulty === 'nightmare') unlockAchievement('nightmare_win');
+    if (isWin && rpgSave.difficulty === 'boss') unlockAchievement('boss_slayer');
+
+    document.getElementById('result-desc').innerHTML += `<br><br><span style="color:var(--gold); font-size:19px;">💰 獲得契約賞金：+${reward} G（持有：${rpgSave.gold} G）</span>${bountyMsg}`;
+  };
+
+  // 12. 訓練所（小遊戲、53件聖物庫、場景抽獎、洗滌功能）
+  let currentRelicFilter = 'all';
+
+  window.openTrainingHall = function() {
+    AudioEngine.sfxPage();
+    document.getElementById('training-modal').style.display = 'flex';
+    refreshAllUI();
+    switchTrainingView('train');
+  };
+
+  window.switchTrainingView = function(view) {
+    AudioEngine.sfxClick();
+    stopMiniGameLoop();
+    refreshAllUI();
+    const body = document.getElementById('training-body');
+
+    if (view === 'train') {
+      body.innerHTML = `
+        <div class="ext-grid">
+          <div class="ext-card">
+            <h4>🧘 小遊戲一：極限抗毒冥想（生命上限 +1）</h4>
+            <p>高速指針校準！滑入中央綠色區間時點擊鎖定（目前：+${Math.min(6, rpgSave.stats.bonusHp)}/6）。</p>
+            <button class="px-btn" ${rpgSave.stats.bonusHp >= 6 ? 'disabled' : ''} onclick="startMiniGame('meditation', 350)">
+              ${rpgSave.stats.bonusHp >= 6 ? '已達巔峰' : '花費 350 G 鍛鍊'}
+            </button>
+          </div>
+          <div class="ext-card">
+            <h4>👁️ 小遊戲二：混沌符文記憶（魔導洞察 +5%）</h4>
+            <p>隨機出現 <strong>5～9 個</strong> 符文並於短暫時間後隱藏，依序重現（目前：${Math.min(50, rpgSave.stats.insight)}%/50%）。</p>
+            <button class="px-btn" ${rpgSave.stats.insight >= 50 ? 'disabled' : ''} onclick="startMiniGame('memory', 400)">
+              ${rpgSave.stats.insight >= 50 ? '已達巔峰' : '花費 400 G 鍛鍊'}
+            </button>
+          </div>
+          <div class="ext-card">
+            <h4>⚖️ 小遊戲三：深淵貪婪天平（賞金 +10%）</h4>
+            <p>注入魔力讓天平達到 100~125 刻度後收手（超過爆炸），目前加成：+${rpgSave.stats.greedBonus}%。</p>
+            <button class="px-btn" onclick="startMiniGame('greed', 320)">花費 320 G 鍛鍊</button>
+          </div>
+          <div class="ext-card">
+            <h4>⚡ 小遊戲四：虛空極速萃取（額外補給 +8%）</h4>
+            <p>在 5 秒內點擊虛空核心達 <strong>22 次</strong>（目前：${Math.min(65, rpgSave.stats.supplyChance)}%/65%）。</p>
+            <button class="px-btn" ${rpgSave.stats.supplyChance >= 65 ? 'disabled' : ''} onclick="startMiniGame('speed', 380)">
+              ${rpgSave.stats.supplyChance >= 65 ? '已達巔峰' : '花費 380 G 鍛鍊'}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (view === 'gear') {
+      const filters = [
+        { id: 'all', label: `全部 (${rpgSave.ownedRelics.length}/53)` },
+        { id: 'common', label: '普通(120G)' },
+        { id: 'rare', label: '精良(280G)' },
+        { id: 'epic', label: '史詩(620G)' },
+        { id: 'mythic', label: '神話(1350G)' },
+        { id: 'abyss', label: '無盡深淵專屬' },
+        { id: 'easter', label: '隱藏彩蛋禁忌' }
+      ];
+      let html = `<div class="filter-bar">`;
+      filters.forEach(f => {
+        html += `<button class="filter-btn ${currentRelicFilter === f.id ? 'active' : ''}" onclick="window._setRelicFilter('${f.id}')">${f.label}</button>`;
+      });
+      html += `</div><div class="ext-grid">`;
+
+      const filtered = currentRelicFilter === 'all' ? EXT.ALL_RELICS : EXT.ALL_RELICS.filter(r => r.quality === currentRelicFilter);
+      filtered.forEach(r => {
+        const owned = rpgSave.ownedRelics.includes(r.id);
+        let btnHtml = '';
+        if (r.category === 'shop') {
+          const canAfford = rpgSave.gold >= r.price;
+          btnHtml = `<button class="px-btn" ${(owned || !canAfford) ? 'disabled' : ''} onclick="window._buyRelic('${r.id}')">${owned ? '✔ 已永久持有' : (!canAfford ? `金幣不足 (${r.price} G)` : `花費 ${r.price} G 購買`)}</button>`;
+        } else {
+          btnHtml = `<button class="px-btn" disabled>${owned ? '✔ 已覺醒持有' : (r.category === 'abyss' ? '🔒 僅限無盡模式特定層數解鎖' : '🔒 隱藏彩蛋條件解鎖')}</button>`;
+        }
+
+        html += `
+          <div class="ext-card q-${r.quality}">
+            <h4><span>${owned || r.category !== 'easter' ? r.icon : '❓'} ${owned || r.category !== 'easter' ? r.name : '【禁忌】未知彩蛋聖物'}</span><span class="badge-q">${r.qLabel}</span></h4>
+            <p>${owned || r.category !== 'easter' ? r.desc : '達成隱藏於煉金世界中的特殊條件方可覺醒此禁忌聖物。'}</p>
+            ${btnHtml}
+          </div>
+        `;
+      });
+      html += `</div>`;
+      body.innerHTML = html;
+    } else if (view === 'gacha') {
+      const canDraw = rpgSave.tickets >= 5 && rpgSave.ownedDecors.length < EXT.DECORS_DB.length;
+      let html = `
+        <div style="background:#241815; border:2px solid var(--gold); padding:12px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong style="color:var(--gold); font-size:16px;">🎰 煉金工坊場景裝飾抽獎（每次消耗 5 張抽獎券）</strong>
+            <div style="font-size:12.5px; color:#bfb099; margin-top:4px;">完成對局「懸賞任務」可獲得抽獎券！抽出的裝飾會永久展示在你的煉金工坊中（已收集 ${rpgSave.ownedDecors.length}/${EXT.DECORS_DB.length}）。</div>
+          </div>
+          <button class="px-btn" ${!canDraw ? 'disabled' : ''} onclick="window._drawDecor()">
+            ${rpgSave.ownedDecors.length >= EXT.DECORS_DB.length ? '已全數收集' : `🎟️ 消耗 5 張抽獎 (持有 ${rpgSave.tickets} 張)`}
+          </button>
+        </div>
+        <div class="ext-grid">
+      `;
+      EXT.DECORS_DB.forEach(d => {
+        const owned = rpgSave.ownedDecors.includes(d.id);
+        html += `
+          <div class="ext-card ${owned ? 'q-mythic' : ''}">
+            <h4><span>${d.disp || d.icon} ${d.name}</span><span class="badge-q">${owned ? '已佈置於工坊' : '未獲得'}</span></h4>
+            <p>${owned ? '此珍稀擺設已永久懸掛於你的煉金工坊畫面中。' : '透過懸賞抽獎機率獲得此場景裝飾。'}</p>
+          </div>
+        `;
+      });
+      html += `</div>`;
+      body.innerHTML = html;
+    }
+  };
+
+  window._setRelicFilter = function(f) { currentRelicFilter = f; switchTrainingView('gear'); };
+
+  window._buyRelic = function(rid) {
+    const r = EXT.ALL_RELICS.find(x => x.id === rid);
+    if (!r || r.category !== 'shop' || rpgSave.ownedRelics.includes(rid) || rpgSave.gold < r.price) return;
+    rpgSave.gold -= r.price;
+    rpgSave.spentGold = (rpgSave.spentGold || 0) + r.price;
+    rpgSave.ownedRelics.push(rid);
+    rpgSave.stats[r.statKey] = (rpgSave.stats[r.statKey] || 0) + r.bonusVal;
+    AudioEngine.sfxSweet();
+    EXT.saveRpg();
+
+    const shopCount = rpgSave.ownedRelics.filter(id => !id.startsWith('abyss_') && !id.startsWith('easter_')).length;
+    if (shopCount >= 1) unlockAchievement('relic_1');
+    if (shopCount >= 15) unlockAchievement('relic_15');
+    if (shopCount >= 44) unlockAchievement('relic_44');
+    if (r.quality === 'mythic') unlockAchievement('mythic_owner');
+    switchTrainingView('gear');
+  };
+
+  window._drawDecor = function() {
+    if (rpgSave.tickets < 5) return;
+    const pool = EXT.DECORS_DB.filter(d => !rpgSave.ownedDecors.includes(d.id));
+    if (pool.length === 0) return;
+    rpgSave.tickets -= 5;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    rpgSave.ownedDecors.push(picked.id);
+    AudioEngine.sfxSweet();
+    EXT.saveRpg();
+    renderDecors();
+    alert(`✨ 恭喜抽中工坊場景裝飾：【${picked.name}】！已自動佈置於你的畫面中。`);
+    switchTrainingView('gacha');
+  };
+
+  // 洗滌功能（位於訓練頁面右上角：退還 80% 金幣，保留深淵與彩蛋聖物）
+  window.washPlayerProgress = function() {
+    if (!confirm('確定要進行「煉金洗滌」嗎？\n這將重置所有訓練屬性與商店聖物，並退還 80% 已花費金幣（無盡深淵聖遺物與彩蛋聖物會永久保留）。')) return;
+    const refund = Math.floor((rpgSave.spentGold || 0) * 0.8);
+    rpgSave.gold += refund;
+    rpgSave.spentGold = 0;
+    rpgSave.stats = JSON.parse(JSON.stringify(EXT.defaultSave.stats));
+    rpgSave.ownedRelics = rpgSave.ownedRelics.filter(id => id.startsWith('abyss_') || id.startsWith('easter_'));
+    AudioEngine.sfxItem();
+    EXT.saveRpg();
+    alert(`洗滌完成！已退還 ${refund} G 鍊金資金。`);
+    switchTrainingView('train');
+  };
+
+  // 13. 在《古老禁書》的「⚙️ 日誌與設定」分頁注入【開發者測試工具箱】
+  const origSwitchTab = window.switchTab;
+  window.switchTab = function(tabName) {
+    origSwitchTab(tabName);
+    if (tabName === 'settings') {
+      const body = document.getElementById('grimoire-body');
+      const devBox = document.createElement('div');
+      devBox.style.cssText = 'margin-top:16px; padding:12px; border:2px dashed #9e1b24; background:rgba(158,27,36,0.1);';
+      devBox.innerHTML = `
+        <h4 style="margin:0 0 8px 0; color:#9e1b24;">🛠️ 開發者測試工具箱（無返還金幣）</h4>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="px-btn" onclick="window._devForceResetRelics()">强制清空聖物與訓練 (不退金幣)</button>
+          <button class="px-btn" onclick="window._devResetDecors()">重置工坊場景裝飾</button>
+          <button class="px-btn" onclick="window._devAddResources()">[測試] +5000 G & +10 抽獎券</button>
+        </div>
+      `;
+      body.appendChild(devBox);
+    }
+  };
+
+  window._devForceResetRelics = function() {
+    if (!confirm('【測試用】確定強制清空所有商店聖物與訓練屬性？（不退還任何金幣）')) return;
+    rpgSave.spentGold = 0;
+    rpgSave.stats = JSON.parse(JSON.stringify(EXT.defaultSave.stats));
+    rpgSave.ownedRelics = rpgSave.ownedRelics.filter(id => id.startsWith('abyss_') || id.startsWith('easter_'));
+    EXT.saveRpg();
+    alert('已強制清空商店聖物與訓練屬性（未退還金幣）。');
+  };
+
+  window._devResetDecors = function() {
+    rpgSave.ownedDecors = [];
+    EXT.saveRpg();
+    renderDecors();
+    alert('已重置所有工坊場景裝飾！');
+  };
+
+  window._devAddResources = function() {
+    rpgSave.gold += 5000;
+    rpgSave.tickets += 10;
+    EXT.saveRpg();
+    alert('已發放測試資源：+5000 G 與 +10 張抽獎券！');
+  };
+
+  // 14. 四種鍛鍊小遊戲核心邏輯（含累積失敗 10 次解鎖彩蛋【不屈受虐狂之面】）
+  let mgTimer = null;
+  let mgAnimId = null;
+
+  function stopMiniGameLoop() {
+    if (mgTimer) { clearInterval(mgTimer); mgTimer = null; }
+    if (mgAnimId) { cancelAnimationFrame(mgAnimId); mgAnimId = null; }
+  }
+
+  function finishMiniGame(isSuccess, msg) {
+    if (isSuccess) {
+      AudioEngine.sfxSweet();
+      rpgSave.trainSuccessCount = (rpgSave.trainSuccessCount || 0) + 1;
+      if (rpgSave.trainSuccessCount >= 5) unlockAchievement('train_master');
+    } else {
+      AudioEngine.sfxPoison();
+      rpgSave.trainFailCount = (rpgSave.trainFailCount || 0) + 1;
+      // 彩蛋 2：訓練失敗超過 10 次解鎖【不屈受虐狂之面】
+      if (rpgSave.trainFailCount >= 10) {
+        EXT.grantSpecialRelic('easter_fail');
+      }
+    }
+    EXT.saveRpg();
+    document.getElementById('training-body').innerHTML = `
+      <div id="minigame-stage">
+        <h2 style="color:${isSuccess ? 'var(--gold)' : '#ff4d4d'};">${isSuccess ? '✨ 鍛鍊突破！' : '💥 鍛鍊失敗'}</h2>
+        <p style="font-size:16px; margin:14px 0;">${msg}</p>
+        <div style="font-size:12px; color:#8c7b65; margin-bottom:14px;">累積鍛鍊失敗次數：${rpgSave.trainFailCount} 次</div>
+        <button class="px-btn" onclick="switchTrainingView('train')">返回訓練列表</button>
+      </div>
+    `;
+  }
+
+  window.startMiniGame = function(type, cost) {
+    if (rpgSave.gold < cost) { alert(`金幣不足！需要 ${cost} G。`); return; }
+    rpgSave.gold -= cost;
+    rpgSave.spentGold = (rpgSave.spentGold || 0) + cost;
+    EXT.saveRpg();
+    AudioEngine.sfxItem();
+    stopMiniGameLoop();
+    const body = document.getElementById('training-body');
+
+    if (type === 'meditation') {
+      let pct = 5, dir = 1, lastTime = performance.now(), active = true;
+      body.innerHTML = `
+        <div id="minigame-stage">
+          <h3>🧘 極限抗毒冥想（高速校準）</h3>
+          <p>當紅色指針高速滑入中央 <strong>綠色區間 (38% ~ 62%)</strong> 時按下鎖定！</p>
+          <div class="timing-bar"><div class="timing-zone"></div><div class="timing-cursor" id="mg-cursor" style="left:5%;"></div></div>
+          <div id="mg-debug-pct" style="font-size:13px; color:#9c8970; margin-bottom:12px;">當前刻度：5%</div>
+          <button class="px-btn" id="mg-action-btn">✨ 凝神鎖定</button>
+        </div>
+      `;
+      function stepCursor(now) {
+        if (!active) return;
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+        pct += dir * 145 * dt;
+        if (pct >= 98) { pct = 98; dir = -1; }
+        if (pct <= 2)  { pct = 2;  dir = 1; }
+        const c = document.getElementById('mg-cursor');
+        const dbg = document.getElementById('mg-debug-pct');
+        if (c) c.style.left = pct + '%';
+        if (dbg) dbg.innerText = `當前刻度：${Math.round(pct)}%（目標：38% ~ 62%）`;
+        mgAnimId = requestAnimationFrame(stepCursor);
+      }
+      mgAnimId = requestAnimationFrame(stepCursor);
+
+      document.getElementById('mg-action-btn').onclick = () => {
+        if (!active) return;
+        active = false;
+        stopMiniGameLoop();
+        const finalPct = Math.round(pct);
+        if (finalPct >= 38 && finalPct <= 62) {
+          rpgSave.stats.bonusHp = Math.min(6, rpgSave.stats.bonusHp + 1);
+          finishMiniGame(true, `極限鎖定在 ${finalPct}%！生命上限永久 +1！`);
+        } else {
+          finishMiniGame(false, `指針停在 ${finalPct}%（目標 38%~62%），高速校準失敗。`);
+        }
+      };
+    } else if (type === 'memory') {
+      const icons = ['🔥', '💧', '🌿', '⚡', '🔮', '💀'];
+      const seqLen = 5 + Math.floor(Math.random() * 5);
+      const seq = Array.from({length: seqLen}, () => icons[Math.floor(Math.random() * icons.length)]);
+      const showMs = 1800 + (seqLen - 5) * 450;
+      let userSeq = [];
+
+      body.innerHTML = `
+        <div id="minigame-stage">
+          <h3>👁️ 混沌符文記憶（本次難度：${seqLen} 個符文）</h3>
+          <p id="mem-hint">記住以下 ${seqLen} 個符文順序（${(showMs/1000).toFixed(1)} 秒後消失）：</p>
+          <div id="mem-display" style="font-size:32px; letter-spacing:8px; margin:14px 0;">${seq.join(' ')}</div>
+          <div class="rune-pad" id="mem-pad" style="display:none;">
+            ${icons.map(ic => `<button class="rune-btn" onclick="window._memInput('${ic}')">${ic}</button>`).join('')}
+          </div>
+        </div>
+      `;
+      setTimeout(() => {
+        const disp = document.getElementById('mem-display');
+        const pad = document.getElementById('mem-pad');
+        if (disp && pad) {
+          disp.innerText = Array(seqLen).fill('❓').join(' ');
+          document.getElementById('mem-hint').innerText = `請依序點擊剛才出現的 ${seqLen} 個符文：`;
+          pad.style.display = 'flex';
+        }
+      }, showMs);
+
+      window._memInput = function(ic) {
+        AudioEngine.sfxClick();
+        userSeq.push(ic);
+        document.getElementById('mem-display').innerText = userSeq.join(' ');
+        if (userSeq.length === seqLen) {
+          if (userSeq.join('') === seq.join('')) {
+            rpgSave.stats.insight = Math.min(50, rpgSave.stats.insight + 5);
+            if (seqLen >= 8) unlockAchievement('memory_god');
+            finishMiniGame(true, `完美重現 ${seqLen} 個符文！魔導洞察永久提升 +5%！`);
+          } else {
+            finishMiniGame(false, `順序錯誤（正確為 ${seq.join(' ')}），記憶精煉失敗。`);
+          }
+        }
+      };
+    } else if (type === 'greed') {
+      let power = 0;
+      body.innerHTML = `
+        <div id="minigame-stage">
+          <h3>⚖️ 深淵貪婪天平</h3>
+          <p>點擊「注入魔力」讓能量達到 <strong>100 ~ 125</strong> 之間後收手（超過 125 爆炸）！</p>
+          <div id="greed-val" style="font-size:36px; color:var(--gold); margin:12px 0;">0 / 100</div>
+          <div style="display:flex; gap:14px;">
+            <button class="px-btn" id="greed-pump">🔥 注入魔力 (+15~35)</button>
+            <button class="px-btn" id="greed-stop">💰 見好就收</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('greed-pump').onclick = () => {
+        AudioEngine.sfxClick();
+        power += 15 + Math.floor(Math.random() * 21);
+        document.getElementById('greed-val').innerText = `${power} / 100`;
+        if (power > 125) finishMiniGame(false, `魔力過載（${power}）！天平炸裂了！`);
+      };
+      document.getElementById('greed-stop').onclick = () => {
+        if (power >= 100 && power <= 125) {
+          rpgSave.stats.greedBonus += 10;
+          finishMiniGame(true, `精準掌控（${power}）！戰勝賞金永久提升 +10%！`);
+        } else {
+          finishMiniGame(false, `魔力不足 100（僅 ${power}），未能引發質變。`);
+        }
+      };
+    } else if (type === 'speed') {
+      let clicks = 0, timeLeft = 5.0;
+      body.innerHTML = `
+        <div id="minigame-stage">
+          <h3>⚡ 虛空極速萃取</h3>
+          <p id="spd-timer">剩餘時間：5.0 秒 | 目標：22 次</p>
+          <button class="px-btn" id="spd-btn" style="font-size:24px; padding:16px 32px; margin:14px 0;">🌀 點擊萃取 (0)</button>
+        </div>
+      `;
+      document.getElementById('spd-btn').onclick = () => {
+        AudioEngine.sfxClick();
+        clicks++;
+        document.getElementById('spd-btn').innerText = `🌀 點擊萃取 (${clicks})`;
+      };
+      mgTimer = setInterval(() => {
+        timeLeft -= 0.1;
+        const tEl = document.getElementById('spd-timer');
+        if (tEl) tEl.innerText = `剩餘時間：${Math.max(0, timeLeft).toFixed(1)} 秒 | 目標：22 次`;
+        if (timeLeft <= 0) {
+          stopMiniGameLoop();
+          if (clicks >= 22) {
+            rpgSave.stats.supplyChance = Math.min(65, rpgSave.stats.supplyChance + 8);
+            finishMiniGame(true, `手速驚人（${clicks} 次）！每輪額外補給道具機率 +8%！`);
+          } else {
+            finishMiniGame(false, `時間到！僅點擊 ${clicks} 次（需 22 次），差一點就成功了。`);
+          }
+        }
+      }, 100);
+    }
+  };
+
+  initLobbyAndEasterEggs();
+})();
+</script>
+<!-- ==================== 細修補丁：左下角按鈕定位 & 聖物自由裝備系統 ==================== -->
+<style>
+  /* 1. 將對局按鈕與展開抽屜移至左下角（學徒血條正上方），完全避開中央對手頭像 */
+  #battle-hud-toggle {
+    top: auto !important;
+    bottom: 102px !important;
+    left: 28px !important;
+    transform: none !important;
+    padding: 5px 12px !important;
+    font-size: 13px !important;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.85);
+  }
+  #battle-drawer {
+    top: auto !important;
+    bottom: 142px !important;
+    left: 28px !important;
+    transform: none !important;
+    width: 620px !important;
+    max-width: 90vw !important;
+  }
+
+  /* 2. 可點擊切換裝備狀態的聖物小圖示樣式 */
+  .mini-relic-icon {
+    cursor: pointer !important;
+    position: relative;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  .mini-relic-icon:hover {
+    transform: scale(1.15);
+    z-index: 5;
+  }
+  .mini-relic-icon.unequipped {
+    opacity: 0.35;
+    filter: grayscale(1);
+    border-style: dashed !important;
+  }
+  .equip-toggle-btn {
+    margin-top: 2px;
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+  .equip-toggle-btn.is-equipped {
+    border-color: #51cf66;
+    color: #51cf66;
+    background: #1b2e1e;
+  }
+  .equip-toggle-btn.is-unequipped {
+    border-color: #868e96;
+    color: #adb5bd;
+    background: #1c1918;
+  }
+</style>
+
+<script>
+(function() {
+  const EXT = window._EXT;
+  if (!EXT) return;
+  const rpgSave = EXT.getSave();
+
+  // 1. 初始化 equippedRelics（若從舊存檔升級，預設將已擁有的聖物全部設為裝備中）
+  if (!Array.isArray(rpgSave.equippedRelics)) {
+    rpgSave.equippedRelics = [...rpgSave.ownedRelics];
+    EXT.saveRpg();
+  }
+
+  // 2. 分離「訓練所小遊戲獲得的基礎屬性」與「目前裝備聖物提供的屬性」
+  if (!rpgSave.baseStats) {
+    // 從舊存檔無損反推出純訓練基礎屬性
+    const calcBase = { ...rpgSave.stats };
+    rpgSave.ownedRelics.forEach(rid => {
+      const r = EXT.ALL_RELICS.find(x => x.id === rid);
+      if (r && r.category === 'shop' && r.statKey) {
+        calcBase[r.statKey] = Math.max(0, (calcBase[r.statKey] || 0) - r.bonusVal);
+      }
+    });
+    rpgSave.baseStats = calcBase;
+  }
+
+  // 根據「目前裝備中的聖物」即時重新計算總屬性
+  function recalculateEquippedStats() {
+    const total = { ...rpgSave.baseStats };
+    rpgSave.equippedRelics.forEach(rid => {
+      const r = EXT.ALL_RELICS.find(x => x.id === rid);
+      if (r && r.category === 'shop' && r.statKey) {
+        total[r.statKey] = (total[r.statKey] || 0) + r.bonusVal;
+      }
+    });
+    rpgSave.stats = total;
+  }
+  recalculateEquippedStats();
+
+  // 3. 覆寫 hasRelic：只有「已擁有 且 已裝備」的深淵/彩蛋聖物才會生效
+  EXT.hasRelic = function(id) {
+    return rpgSave.ownedRelics.includes(id) && rpgSave.equippedRelics.includes(id);
+  };
+
+  // 切換單一聖物的「裝備 / 卸下」狀態
+  window.toggleEquipRelic = function(rid, fromDrawer = false) {
+    if (!rpgSave.ownedRelics.includes(rid)) return;
+    AudioEngine.sfxClick();
+    const idx = rpgSave.equippedRelics.indexOf(rid);
+    if (idx !== -1) {
+      rpgSave.equippedRelics.splice(idx, 1);
+    } else {
+      rpgSave.equippedRelics.push(rid);
+    }
+    recalculateEquippedStats();
+    EXT.saveRpg();
+
+    if (fromDrawer) {
+      // 刷新對局抽屜
+      const toggleBtn = document.getElementById('battle-hud-toggle');
+      if (toggleBtn) toggleBtn.click(), toggleBtn.click();
+    } else {
+      // 刷新訓練所聖物圖鑑
+      if (typeof switchTrainingView === 'function') switchTrainingView('gear');
+    }
+  };
+
+  // 4. 攔截購買聖物、獲得特殊聖物與訓練加點，確保同步更新 baseStats 與 equippedRelics
+  const origBuyRelic = window._buyRelic;
+  window._buyRelic = function(rid) {
+    const beforeLen = rpgSave.ownedRelics.length;
+    origBuyRelic(rid);
+    if (rpgSave.ownedRelics.length > beforeLen) {
+      if (!rpgSave.equippedRelics.includes(rid)) rpgSave.equippedRelics.push(rid);
+      recalculateEquippedStats();
+      EXT.saveRpg();
+      switchTrainingView('gear');
+    }
+  };
+
+  const origGrantSpecial = EXT.grantSpecialRelic;
+  EXT.grantSpecialRelic = function(id) {
+    const beforeLen = rpgSave.ownedRelics.length;
+    origGrantSpecial(id);
+    if (rpgSave.ownedRelics.length > beforeLen) {
+      if (!rpgSave.equippedRelics.includes(id)) rpgSave.equippedRelics.push(id);
+      EXT.saveRpg();
+    }
+  };
+
+  // 攔截訓練小遊戲與洗滌，確保 baseStats 同步
+  const origWash = window.washPlayerProgress;
+  window.washPlayerProgress = function() {
+    origWash();
+    rpgSave.baseStats = JSON.parse(JSON.stringify(EXT.defaultSave.stats));
+    rpgSave.equippedRelics = rpgSave.equippedRelics.filter(id => id.startsWith('abyss_') || id.startsWith('easter_'));
+    recalculateEquippedStats();
+    EXT.saveRpg();
+  };
+
+  const origDevReset = window._devForceResetRelics;
+  window._devForceResetRelics = function() {
+    origDevReset();
+    rpgSave.baseStats = JSON.parse(JSON.stringify(EXT.defaultSave.stats));
+    rpgSave.equippedRelics = rpgSave.equippedRelics.filter(id => id.startsWith('abyss_') || id.startsWith('easter_'));
+    recalculateEquippedStats();
+    EXT.saveRpg();
+  };
+
+  // 攔截訓練成功時同步寫入 baseStats
+  const origSaveRpg = EXT.saveRpg;
+  EXT.saveRpg = function() {
+    // 檢查是否有透過小遊戲新增的屬性差異並同步至 baseStats
+    const shopBonus = {};
+    rpgSave.equippedRelics.forEach(rid => {
+      const r = EXT.ALL_RELICS.find(x => x.id === rid);
+      if (r && r.category === 'shop' && r.statKey) {
+        shopBonus[r.statKey] = (shopBonus[r.statKey] || 0) + r.bonusVal;
+      }
+    });
+    Object.keys(rpgSave.stats).forEach(k => {
+      const inferredBase = Math.max(0, (rpgSave.stats[k] || 0) - (shopBonus[k] || 0));
+      if (inferredBase > (rpgSave.baseStats[k] || 0)) {
+        rpgSave.baseStats[k] = inferredBase;
+      }
+    });
+    recalculateEquippedStats();
+    origSaveRpg();
+    const toggleBtn = document.getElementById('battle-hud-toggle');
+    if (toggleBtn) {
+      toggleBtn.innerHTML = `📊 屬性與聖物 (${rpgSave.equippedRelics.length}/${rpgSave.ownedRelics.length})`;
+    }
+  };
+
+  // 5. 強化《聖物圖鑑》卡片：已擁有的聖物顯示「⚔️ 裝備中 / 📦 已卸下」切換按鈕
+  const origSwitchTrainingView = window.switchTrainingView;
+  window.switchTrainingView = function(view) {
+    origSwitchTrainingView(view);
+    if (view === 'gear') {
+      const body = document.getElementById('training-body');
+      const cards = body.querySelectorAll('.ext-card');
+      // 取得目前篩選後的聖物清單
+      const activeFilterBtn = body.querySelector('.filter-btn.active');
+      const filterText = activeFilterBtn ? activeFilterBtn.innerText : '';
+      let list = EXT.ALL_RELICS;
+      if (filterText.includes('普通')) list = EXT.ALL_RELICS.filter(r => r.quality === 'common');
+      else if (filterText.includes('精良')) list = EXT.ALL_RELICS.filter(r => r.quality === 'rare');
+      else if (filterText.includes('史詩')) list = EXT.ALL_RELICS.filter(r => r.quality === 'epic');
+      else if (filterText.includes('神話')) list = EXT.ALL_RELICS.filter(r => r.quality === 'mythic');
+      else if (filterText.includes('無盡')) list = EXT.ALL_RELICS.filter(r => r.quality === 'abyss');
+      else if (filterText.includes('彩蛋')) list = EXT.ALL_RELICS.filter(r => r.quality === 'easter');
+
+      cards.forEach((card, idx) => {
+        const r = list[idx];
+        if (!r) return;
+        const owned = rpgSave.ownedRelics.includes(r.id);
+        if (owned) {
+          const isEq = rpgSave.equippedRelics.includes(r.id);
+          const btn = card.querySelector('button');
+          if (btn) {
+            btn.disabled = false;
+            btn.className = `px-btn equip-toggle-btn ${isEq ? 'is-equipped' : 'is-unequipped'}`;
+            btn.innerText = isEq ? '⚔️ 裝備中（點擊卸下）' : '📦 已卸下（點擊裝備）';
+            btn.onclick = () => window.toggleEquipRelic(r.id, false);
+          }
+        }
+      });
+    }
+  };
+
+  // 6. 強化對局左下角抽屜：支援直接點擊圖示切換裝備 / 卸下
+  const drawerEl = document.getElementById('battle-drawer');
+  const observer = new MutationObserver(() => {
+    const strip = drawerEl.querySelector('.equipped-relics-strip');
+    if (!strip || strip.dataset.enhanced) return;
+    strip.dataset.enhanced = '1';
+
+    strip.innerHTML = '';
+    if (rpgSave.ownedRelics.length === 0) {
+      strip.innerHTML = `<span style="color:#8c7b65; font-size:12px;">尚未持有任何聖物</span>`;
+    } else {
+      rpgSave.ownedRelics.forEach(rid => {
+        const r = EXT.ALL_RELICS.find(x => x.id === rid);
+        if (!r) return;
+        const isEq = rpgSave.equippedRelics.includes(rid);
+        const iconDiv = document.createElement('div');
+        iconDiv.className = `mini-relic-icon q-${r.quality} ${isEq ? '' : 'unequipped'}`;
+        iconDiv.innerText = r.icon;
+        iconDiv.title = `${r.name} [${isEq ? '裝備中 - 點擊卸下' : '未裝備 - 點擊裝備'}]\n${r.desc}`;
+        iconDiv.onclick = () => window.toggleEquipRelic(rid, true);
+        strip.appendChild(iconDiv);
+      });
+    }
+  });
+  observer.observe(drawerEl, { childList: true });
+
+  // 初始刷新按鈕文字
+  EXT.saveRpg();
+})();
+</script>
+<script>
+(function() {
+  const origSwitchTabDev = window.switchTab;
+  window.switchTab = function(tabName) {
+    origSwitchTabDev(tabName);
+    if (tabName === 'settings') {
+      const devBox = document.querySelector('#grimoire-body div:last-child div');
+      if (devBox && !document.getElementById('btn-dev-clear-all')) {
+        const btn = document.createElement('button');
+        btn.id = 'btn-dev-clear-all';
+        btn.className = 'px-btn';
+        btn.style.borderColor = '#fcc419';
+        btn.style.color = '#fcc419';
+        btn.innerText = '[測試] 清空全部聖物(含彩蛋/深淵)';
+        btn.onclick = () => {
+          if (!confirm('確定要徹底清空「所有聖物（含彩蛋、深淵、商店）」與訓練屬性嗎？')) return;
+          
+          const EXT = window._EXT;
+          const saveObj = EXT.getSave();
+          
+          // 1. 直接清空同一份存檔物件參考裡的所有陣列與屬性
+          saveObj.ownedRelics.length = 0;
+          if (Array.isArray(saveObj.equippedRelics)) saveObj.equippedRelics.length = 0;
+          saveObj.spentGold = 0;
+          saveObj.trainFailCount = 0;
+          saveObj.trainSuccessCount = 0;
+          Object.keys(saveObj.stats).forEach(k => saveObj.stats[k] = 0);
+          if (saveObj.baseStats) {
+            Object.keys(saveObj.baseStats).forEach(k => saveObj.baseStats[k] = 0);
+          }
+
+          // 2. 寫入 localStorage 並強制刷新大廳與對局 UI
+          EXT.saveRpg();
+          if (window._refreshAllExtUI) window._refreshAllExtUI();
+          
+          alert('✅ 已徹底清空所有聖物（包含彩蛋與深淵聖遺物）與訓練屬性！');
+        };
+        devBox.appendChild(btn);
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>
